@@ -85,6 +85,6 @@ Available: simulated base/aim control; separate Posed Path and Sequenced Route d
 
 ## Backlog and decision maintenance
 
-A tier is a dependency/priority classification, not issue status. Link implementation tickets here once the issue-tracker configuration is confirmed. Record settled choices in [DECISIONS.md](DECISIONS.md), with source, rationale, consequences and any superseding decision. Keep unconfirmed ideas labeled proposed; do not turn this roadmap's suggested order into a user-approved commitment.
+A tier is a dependency/priority classification, not issue status. Track implementation tickets in [GitHub Issues](https://github.com/wareabouts/open-rig/issues) and link them here as they are created. Record settled choices in [DECISIONS.md](DECISIONS.md), with source, rationale, consequences and any superseding decision. Keep unconfirmed ideas labeled proposed; do not turn this roadmap's suggested order into a user-approved commitment.
 
 The in-app feedback store is a local intake queue, excluded from Git. Accepted work needs a versioned ticket or roadmap entry so it survives independently of that store. Completed UI feedback from 2026-11-07 is summarized in [APP.md](APP.md#viewport-layout-and-feedback-pass--110726).

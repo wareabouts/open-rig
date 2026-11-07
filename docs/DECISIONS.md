@@ -15,6 +15,10 @@ Recorded 2026-11-07. These entries summarize earlier user choices and the implem
 | D07 | Put an expandable camera preview in the route viewport's bottom-right corner. User requested simultaneous driving and viewing instead of a separate camera tab. | Keep aiming controls usable beside the feed and keep hardware/simulation state clear. Video failure must not erase a shot. |
 | D08 | Keep a local Git repository and commit updates. User explicitly authorized initialization and a baseline commit. | Baseline is e2986c3 on main. Credentials, recordings and generated runtime files are excluded. No remote is configured; local history is not an off-machine backup. |
 
+## Repository and tracker setup, 2026-11-07
+
+The user selected GitHub Issues for collaboration and approved the private repository `wareabouts/open-rig`, the five default triage labels, and the agent configuration draft. The local repository now tracks that GitHub remote. Configuration lives in `docs/agents/`; the roadmap and decision log remain versioned alongside the code. This updates D08's initial local-only state.
+
 ## Implemented technical choices
 
 These describe the existing implementation, not separate user approvals.
@@ -31,7 +35,7 @@ These describe the existing implementation, not separate user approvals.
 - Wi-Fi provisioning, controller ownership and loss-of-connection behavior.
 - Video transport improvements and Blackmagic camera-control integration after device tests.
 - Subject-tracking behavior and the boundaries of any future autonomous base motion.
-- Issue-tracker location and triage configuration, pending the setup skill's confirmation flow.
+
 
 ## Keeping this current
 

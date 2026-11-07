@@ -6,3 +6,17 @@
 - For simulated captures, run `node research/replay_rehearsal.mjs CAPTURE.json` before diagnosing trajectory errors. Real serial journals are in runs/ and are not simulation captures.
 - Keep connection failures actionable in the UI and preserve saved shots. Use the in-app browser for visual checks. Run the checks in docs/APP.md appropriate to the changed boundary.
 - Before changing BLE motion or settings, consult PROTOCOL.md and the dated hardware evidence it links. Do not infer physical speed or camera angles from raw field widths.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for wareabouts/open-rig. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout with root `GLOSSARY.md` and `docs/adr/`, created as needed. See `docs/agents/domain.md`.

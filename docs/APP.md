@@ -93,18 +93,9 @@ Full OPFS session folders and a unified hardware replay/export workflow remain f
 
 Use the in-app browser for interactive checks. Verify desktop and narrow layouts; create/reorder/edit points, play/pause, reload, undo/import, save a feedback note and read it with bugs.py. Hardware movement is not required to verify planning. Do not claim physical-device or mobile-touch validation from desktop viewport emulation.
 
-## 🛠 Development milestones
+## Development priorities
 
-1. **Base bench integration:** two STEP/DIR/ENABLE outputs, both I²C encoders, continuous unwrapped rotations, driver-disable behavior, motor/encoder mismatch reporting. Keep the validated gimbal watchdogs independent of UI and screen refresh.
-2. **Readback and references:** expose timestamped wheel counts and all raw gimbal joint readings. Track reference validity and reason for invalidation. Reboot/lifting/manual repositioning must not silently reuse a physical origin. Keep planned, commanded and measured poses separate.
-3. **Single-point teaching:** external button captures a coherent timestamped pose only when feedback is fresh and stationary. Web Save and hardware Save use the same operation. Update aim only must preserve base position.
-4. **Base calibration:** wheel travel per rotation, effective wheel spacing and motor signs. Loaded-floor tests establish repeatability and slip. Record wheel endpoints AND the route; endpoint counts alone do not define a path.
-5. **Gimbal pose return:** test physical-remote teaching alongside ESP32 readback; then bounded feedback return. Joint angles are coupled and not uniformly physical camera angles. Start with measured-pose recall, not world-frame aim promises.
-6. **Coordinated A→B:** ESP32-owned execution clock, bounded wheel trajectories, coordinated gimbal commands, stop/settle verification, explicit live arming and visible requested/measured progress. A failed segment stops the whole rig; never skip failed motion and continue.
-7. **Longer sequences:** validate 32-point memory/serialization, durations, waits, stop/resume policy, reverse paths, feasibility and conservative limits. Download a complete validated plan before executing; browser animation must not drive motor timing.
-8. **Wi-Fi:** choose AP versus existing network, provisioning, capability/version handshake, session ownership/authentication, reconnect behavior and command leases. Test Wi-Fi/BLE coexistence, loss-of-controller stop and stale gesture rejection before exposing live wireless Connect.
-9. **Handle/OLED:** proposed external button GPIO13 to ground with pull-up; SSD1306 shares SDA21/SCL22 at a distinct address from encoder0x36. Verify module voltage/address/pull-ups and final harness. Press saves in Teach, stops during movement. Show mode, saved-point receipt and concrete error code. Render display at low priority.
-10. **Later:** physically executable continuous pass-through curves, real return-loop planning, target-facing compensation, live camera feed/record control, time-lapse and motion recording. No promise of obstacle avoidance or accurate global positioning from wheel encoders alone.
+[ROADMAP.md](ROADMAP.md) is the current tiered backlog and dependency map. It separates work that can proceed in simulation from hardware measurement, teaching, coordinated execution, remote operation and subject-aware motion. The sections below retain implementation details and dated validation evidence.
 
 ## 📐 Hardware planning references
 
@@ -201,7 +192,7 @@ The user confirmed that Set Home relocates the reusable path to begin at the cur
 
 Regression tests in tests/home.test.mjs execute the actual Home and Undo handlers and verify heading reset, path placement, exact rotated samples for unequal time handles, target transforms, repeated follow-mode resets and recovery. 27 Node tests and 20 Python tests pass. In-app checks use simulated manual turning/driving before Home; no hardware movement was involved.
 
-See [Blackmagic Camera research](../BLACKMAGIC-CAMERA-RESEARCH.md) for supported REST control and custom streaming, the proposed local WebRTC monitor, and the supplied Mac launch-crash analysis. Streaming and camera control have not been integrated or tested against a phone yet.
+See [Blackmagic Camera research](../BLACKMAGIC-CAMERA-RESEARCH.md) for supported REST control and custom streaming, the proposed local WebRTC monitor, and the supplied Mac launch-crash analysis. Pixel video reception is now tested; camera API control remains future work. See the Pixel camera monitor section below.
 
 ## Aim spheres and ghost poses
 

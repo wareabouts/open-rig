@@ -11,7 +11,7 @@ Start with `Start USB Control.command`, then open http://127.0.0.1:8766/ in the 
 - **Wi-Fi/base playback:** planned; not enabled as live hardware features.
 - **Feedback:** Note in the app; `python3 bugs.py` reads saved reports.
 
-See [features, architecture and development plan](docs/APP.md), [USB setup](USB-CONTROL.md), and [BLE protocol evidence](PROTOCOL.md).
+See the [decision log](docs/DECISIONS.md), [tiered development roadmap](docs/ROADMAP.md), [features, architecture and development plan](docs/APP.md), [USB setup](USB-CONTROL.md), and [BLE protocol evidence](PROTOCOL.md).
 
 ## Version control
 

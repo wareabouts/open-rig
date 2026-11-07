@@ -247,3 +247,11 @@ Live autonomous movement requires measured gimbal orientation, calibrated limits
 The graph supports multi-channel overlays and whole-pose timing selection. A grouped edit creates one Undo step and commits only after a valid pointer release; Escape or pointer cancellation discards it. Invalid grouped transforms preserve the shot and explain how to recover. Channel selections and key selections are editor state, not exported animation data.
 
 Validation: Node model/renderer checks cover atomic grouped transforms, duplicate-axis selection, shape preservation, minimum transitions, arc-distance interpolation, endpoint clipping and stationary paths. In-app checks exercised X/Y overlays, Shift selection, grouped dragging, proportional scaling, rig-limit adjustment, Undo and distance ghosts. Browser test edits were undone. No hardware commands were sent.
+
+## Spatial aim curves and directional ghosts, 2026-11-07
+
+Aim target mode shows each saved aim ball and a purple sampled target trajectory. Click a ball to select its pose and expose incoming/outgoing purple handles. Drag a ball or handle using **Aim: XY plane** for horizontal changes or **Aim: height** for Z. Height drag uses vertical screen movement at the current view scale, including Top view where height itself is not visible; the drag readout shows Z. Graph Aim height remains available for exact values.
+
+Spatial handle editing links TX/TY/TZ timing fractions to TX, giving one 3D cubic segment. It preserves target endpoints, base curves and authored arrival times. The existing automatic timing pass may extend a shot to meet configured limits. Rotated compound target curves show an explanation instead of misleading handles; use a graph interpolation preset to replace those compound curves first. A completed drag is one Undo step; cancellation discards the draft. Target geometry shares the document cache with the base path.
+
+Earlier onion skins are blue, later skins red, including tripod, camera framing and aim sphere. The current rig keeps its normal colors. Distance spacing and fading are unchanged. Tests cover XY and height handle changes, target height movement, cancellation and tint isolation; in-app checks verified XY/height edits and Undo without hardware movement.

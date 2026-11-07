@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mountRoute} from '../usb_web/route-view.js';
 import {blank,point,origin} from '../usb_web/sequence.mjs';
-function setup(){
+function setup(aim=false){
  globalThis.devicePixelRatio=1;globalThis.ResizeObserver=class{observe(){}};
- let arcs=[],commits=[],previews=[],cancelled=0;
- const ctx=new Proxy({arc:(...args)=>arcs.push(args),clearRect:()=>{arcs=[];}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+ let labels=[],arcs=[],commits=[],previews=[],cancelled=0;
+ const ctx=new Proxy({fillText:(...args)=>labels.push(args),arc:(...args)=>arcs.push(args),clearRect:()=>{arcs=[];}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:800,height:300,left:0,top:0}),setPointerCapture(){}};
  const doc={...blank(),points:[point(origin(),'a','A'),point({...origin(),y:2},'b','B')]};
+ if(aim){doc.rig={...doc.rig,aimMode:'target'};doc.points.forEach((p,i)=>Object.assign(p,{tx:i+1,ty:1,tz:1}));}
  const view=mountRoute(canvas,{select(){},commit:d=>commits.push(d),preview:d=>previews.push(d),cancel:()=>cancelled++});view.view('top');view.draw(doc,origin(),'a',null);
- return {canvas,doc,commits,previews,arcs:()=>arcs,cancelled:()=>cancelled};
+ return {view,labels,canvas,doc,commits,previews,arcs:()=>arcs,cancelled:()=>cancelled};
 }
 const event=(x,y)=>({clientX:x,clientY:y,pointerId:1,preventDefault(){}});
 test('point drag updates X/Y only and commits once on release',()=>{
@@ -21,3 +22,24 @@ test('spatial handle updates both curves while preserving pose and timing',()=>{
  const p=s.commits[0].points[1];assert.ok(p.curves.x[1]>0&&p.curves.y[1]>0);assert.equal(p.x,0);assert.equal(p.y,2);assert.equal(p.duration,3);assert.equal(p.curves.x[0],p.curves.y[0]);
 });
 test('pointer cancellation discards a drag',()=>{const s=setup(),[x,y]=s.arcs()[0];s.canvas.onpointerdown(event(x,y));s.canvas.onpointermove(event(x+30,y));s.canvas.onpointercancel();assert.equal(s.commits.length,0);assert.equal(s.cancelled(),1);});
+
+test('aim handle drag shapes XYZ curves without moving the base or changing timing',()=>{
+ const s=setup(true),[x,y]=s.arcs().find(a=>a[2]===6&&a[0]!==400);
+ s.canvas.onpointerdown(event(x,y));s.canvas.onpointermove(event(x+25,y-20));s.canvas.onpointerup();
+ const d=s.commits[0];assert.ok(d,'Handle must commit');
+ assert.ok(d.points[1].curves.tx[1]>0);assert.ok(d.points[1].curves.ty[1]>0);
+ assert.equal(d.points[1].curves.tz[1],0);
+ for(let i=0;i<2;i++)for(const k of ['x','y','heading','duration','wait','tx','ty','tz'])assert.equal(d.points[i][k],s.doc.points[i][k]);
+ assert.equal(d.points[1].curves.tx[0],d.points[1].curves.tz[0]);
+});
+test('aim height drag edits Z only and cancellation discards the target draft',()=>{
+ const s=setup(true);s.view.aimAxis('z');const label=s.labels.find(l=>l[0]==='Aim A'),x=label[1]-5,y=label[2]+5;
+ s.canvas.onpointerdown(event(x,y));s.canvas.onpointermove(event(x,y-25));s.canvas.onpointerup();
+ const p=s.commits[0].points[0];assert.ok(p.tz>1);assert.equal(p.tx,1);assert.equal(p.ty,1);
+ const t=setup(true);t.view.aimAxis('z');const l=t.labels.find(l=>l[0]==='Aim A');t.canvas.onpointerdown(event(l[1]-5,l[2]+5));t.canvas.onpointermove(event(l[1]-5,l[2]-20));t.canvas.onpointercancel();assert.equal(t.commits.length,0);assert.equal(t.cancelled(),1);
+});
+test('aim handle height drag preserves XY while changing the vertical curve',()=>{
+ const s=setup(true);s.view.aimAxis('z');const [x,y]=s.arcs().find(a=>a[2]===6&&a[0]!==400);
+ s.canvas.onpointerdown(event(x,y));s.canvas.onpointermove(event(x,y-25));s.canvas.onpointerup();const c=s.commits[0].points[1].curves;
+ assert.ok(c.tz[1]>0);assert.equal(c.tx[1],0);assert.equal(c.ty[1],0);
+});

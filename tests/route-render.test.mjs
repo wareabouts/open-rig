@@ -43,3 +43,12 @@ test('onion skin counts cap neighboring keys and fade farther poses',()=>{
  for(const fade of [.16,.08,.26,.13])assert.ok(fades.includes(fade),`Missing opacity ${fade}`);
  view.onion(true,0,0);assert.ok(fades.every(a=>a===1));
 });
+test('past ghosts are blue and future ghosts red without tinting the current rig',()=>{
+ globalThis.devicePixelRatio=1;globalThis.ResizeObserver=class{observe(){}};
+ let strokes=[],style,alpha=1,stack=[];
+ const ctx=new Proxy({save(){stack.push(alpha);},restore(){alpha=stack.pop();},stroke(){strokes.push({style,alpha});},clearRect(){strokes=[];}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>{if(k==='strokeStyle')style=v;if(k==='globalAlpha')alpha=v;o[k]=v;return true;}});
+ const view=mountRoute({getContext:()=>ctx,getBoundingClientRect:()=>({width:800,height:300})},{select(){}});
+ const a=point({...origin(),tx:1,ty:1,tz:1},'a','A'),b=point({...origin(),y:4,tx:2,ty:2,tz:1},'b','B'),doc={...blank(),rig:{aimMode:'target'},points:[a,b]};
+ view.draw(doc,a,null,null,1.5);view.onion(true,1,1,.5);
+ assert.ok(strokes.some(s=>s.style==='#70aaff'&&s.alpha===.16));assert.ok(strokes.some(s=>s.style==='#ff8585'&&s.alpha===.26));assert.ok(strokes.some(s=>s.style==='#c3cbd6'&&s.alpha===1));
+});

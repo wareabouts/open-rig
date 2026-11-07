@@ -11,7 +11,7 @@ Available: simulated base/aim control; separate Posed Path and Sequenced Route d
 **Can proceed now, without assembled motors.**
 
 - Combine pose capture and relative-step entry in one sequence workspace. Preserve both existing drafts during migration; decide whether relative instructions remain symbolic after earlier edits.
-- Improve graph editing with linked/aligned handles, multiselect, channel overlays and useful Blender-style shortcuts. Add these incrementally rather than promise Blender parity.
+- Extend the existing multiselect/channel overlays with linked/aligned handles and further Blender-style shortcuts. Add these incrementally rather than promise Blender parity.
 - Persist useful view preferences, keep selected poses easy to find, and test complete capture/edit/preview/undo flows at narrow and desktop sizes.
 - Improve camera reconnection and setup recovery; measure stream latency and CPU cost before selecting a higher-frame-rate or WebRTC path.
 - Keep new feedback tied to a concrete feature or defect with an observable completion condition.

@@ -16,7 +16,7 @@ Select a channel and a pose. Drag a diamond vertically to change its value, or h
 
 Drag the round handles to shape a cubic Bézier curve. Handles are free, not linked; their time coordinates cannot cross. The active channel is displayed in feet/metres or degrees. Flatten handles gives adjacent curves zero endpoint slopes; Linear makes them straight. The Time and Value fields provide exact keyframe editing. Click empty graph space to scrub the shared 3D preview. Add hold keyframe inserts a same-pose key one second later; move that key in time to change the hold length. Old numeric waits render as horizontal holds and remain supported on import.
 
-Rehearse, Pause, Stop preview and Go to start use the same sampler as the graph and route geometry. Repeat resets to the first pose; it does not create a return segment. Edits made during playback are refused. There is currently one active channel at a time, with frame-all scaling, no multiselect, no linked/aligned handles, and no Blender shortcut parity. Handle dragging and channel editing are the first graph-editor implementation.
+Rehearse, Pause, Stop preview and Go to start use the same sampler as the graph and route geometry. Repeat resets to the first pose; it does not create a return segment. Edits made during playback are refused. Shift-click channel buttons to overlay multiple color-coded channels. Shift-click diamonds to toggle whole poses in the selection. Drag selected poses together horizontally to offset their times, or Alt-drag a later selected key to scale their arrival times about zero. Select all keys and Timing % provide an exact whole-shot timing scale: 50% requests half the duration. Pose zero stays fixed; existing waits remain unchanged, keys cannot cross, and automatic rig timing may increase unsafe durations. Group timing preserves values and curve shapes; single-pose dragging still edits the active channel value. Mixed distance/angle overlays label both units. There are no linked/aligned handles or full Blender shortcut parity. Handle dragging and channel editing are the first graph-editor implementation.
 
 ## Spatial preview
 
@@ -66,7 +66,7 @@ The frontend uses ES modules without a build step. The Python server has an expl
 
 ## 🐞 Feedback and diagnostics
 
-Use Note → find the relevant control → ✓ → pick it → type → Save. Whole screen is available. Desktop shortcuts: Alt/right-click or Alt/drag; Shift-click adds a target while composing. Escape cancels. The composer is draggable; dictation is shown only where browser speech recognition exists. Dictation may use the browser's speech service.
+Use Note → find the relevant control → ✓ → pick it → type → Save. Whole screen is available. Desktop shortcuts: Alt/right-click or Alt/drag outside the graph; Alt-drag in the graph scales selected timing. Use Note picking for graph feedback; Shift-click adds a target while composing. Escape cancels. The composer is draggable; dictation is shown only where browser speech recognition exists. Dictation may use the browser's speech service.
 
 Notes are saved in .bugs/notes.json. Run:
 - python3 bugs.py — open notes
@@ -196,7 +196,8 @@ See [Blackmagic Camera research](../BLACKMAGIC-CAMERA-RESEARCH.md) for supported
 
 ## Aim spheres and ghost poses
 
-Aim target mode draws a sphere at the sampled `tx/ty/tz` during playback and graph scrubbing, even without a selected key. The selected key's target crosshair remains the editing control. **Onion Skin** overlays neighboring keyframe poses, including camera framing and target spheres. Independent previous/next counts range from 0 to 5. The nearest past opacity is 16%; nearest future is 26%; each is divided by its distance in the selected keyframe list so farther poses fade more. These are neighboring keys, not a fixed time interval. The toggle is session-only and changes no saved points. Remote Control has no path ghosts.
+Aim target mode draws a sphere at the sampled `tx/ty/tz` during playback and graph scrubbing, even without a selected key. The selected key's target crosshair remains the editing control. **Onion Skin** samples earlier/later positions along the base path at an adjustable distance in the current ft/m units. Counts range from 0 to 5 on each side of the playhead. Arc length is estimated from 64 samples per incoming segment and cached with the route; long waits do not reduce segment resolution. Ghosts include framing and sampled aim targets, fade with sample distance, stop at route endpoints and do not stack on stationary holds or pure turns. Unit switches preserve the physical spacing. View settings are session-only and change no saved points. Remote Control has no path ghosts.
+
 
 ## Pixel camera monitor
 
@@ -240,3 +241,9 @@ Feedback #10 proposes one authored sequence with two ways to add movement: captu
 A separate cameraman workspace could use the live stream to keep a selected subject within an editable framing box. Start with a simulation-only prototype: manual subject selection, visible tracking confidence, adjustable framing offset, dead zone, reaction delay, smoothing and bounded catch-up speed. Behaviors could range from steady framing to delayed, imperfect corrections. Show predicted pan/tilt and base motion on the route before considering a hardware executor.
 
 Live autonomous movement requires measured gimbal orientation, calibrated limits, base odometry, command leases and stop behavior on stale video, subject loss or controller disconnect. Stream decoding alone supplies none of those. Subject tracking, behavior generation and autonomous base/gimbal commands are not implemented. Record this as a feature idea, not a working tab or hardware capability.
+
+## Distance ghosts and grouped graph timing, 2026-11-07
+
+The graph supports multi-channel overlays and whole-pose timing selection. A grouped edit creates one Undo step and commits only after a valid pointer release; Escape or pointer cancellation discards it. Invalid grouped transforms preserve the shot and explain how to recover. Channel selections and key selections are editor state, not exported animation data.
+
+Validation: Node model/renderer checks cover atomic grouped transforms, duplicate-axis selection, shape preservation, minimum transitions, arc-distance interpolation, endpoint clipping and stationary paths. In-app checks exercised X/Y overlays, Shift selection, grouped dragging, proportional scaling, rig-limit adjustment, Undo and distance ghosts. Browser test edits were undone. No hardware commands were sent.

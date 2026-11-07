@@ -9,7 +9,7 @@ import {blank,origin,point,relative,validate,total,sample,stepManual,distanceFac
 import {icon} from './icons.js';
 import {mountFeedback} from './feedback.js';
 const $=id=>document.getElementById(id);
-let rigView=null,manualAim=null;
+let rigView=null,manualAim=null,onionSpacing=.5;
 let key='open-gimbal-shot-v1',docMode='plan',home=null,returning=null,routeView=null,graphView=null;
 let doc=blank(),pose=origin(),selected=null,referenced=false,playing=false,elapsed=0,workspace='plan',kind='forward',transport='usb',snapshot=null,token=null,keys=new Set(),aim={x:0,y:0},history=[],events=[],frames=[],lastFrame=0,pendingEditor=false,captureShot=null;
 const remotePreview={points:[],units:'ft'};
@@ -34,7 +34,7 @@ function add(p,message){if(doc.points.length>=MAX_POINTS){receipt('This shot has
 function render(){
   doc.rig={...rigDefaults,...doc.rig};invalidateMotion(doc);routeView?.invalidate();
   $('undo').hidden=!history.length;
-  $('shot-name').value=doc.name;$('feet').classList.toggle('active',doc.units==='ft');$('meters').classList.toggle('active',doc.units==='m');
+  $('onion-unit').textContent=doc.units;$('onion-spacing').value=Number((onionSpacing/distanceFactor(doc.units)).toFixed(3));$('shot-name').value=doc.name;$('feet').classList.toggle('active',doc.units==='ft');$('meters').classList.toggle('active',doc.units==='m');
   rigView?.render();const aimControls=$('aim-controls');if(aimControls){if(workspace==='remote')$('manual-overlay').querySelector('.manual-title').after(aimControls);else $('graph-editor').prepend(aimControls);$('aim-mode').value=doc.rig.aimMode;$('world-direction').hidden=doc.rig.aimMode!=='world';$('world-direction').value=doc.rig.worldAim;$('follow-time').hidden=doc.rig.aimMode!=='pov';$('follow-time').value=doc.rig.followTime||.6;$('aim-description').textContent={relative:'Axis curves are relative to the base.',world:'World yaw overrides pan keys. Tilt and roll remain editable.',target:'Drag the aim target in the viewer or edit Aim X/Y/height curves. Pan and tilt are derived.',pov:'Simulated smooth yaw follow. Pan keys set the follow offset; tilt and roll remain authored.'}[doc.rig.aimMode];}$('restore-timing').disabled=playing||!doc.originalTiming;$('fit-timing').disabled=playing;if(aimControls)$('aim-mode').disabled=playing;
   const issues=motionPlan(doc)?.issues||[];
   $('point-count').textContent=doc.points.length+' / '+MAX_POINTS;
@@ -207,8 +207,9 @@ $('world-direction').onchange=()=>change('Updated world aim',()=>{doc.rig.worldA
 $('follow-time').onchange=()=>change('Updated smooth follow',()=>{const n=Number($('follow-time').value);if(n<.05||n>5)throw Error('Set follow smoothing between 0.05 and 5 seconds.');doc.rig.followTime=n;});
 $('restore-timing').onclick=()=>change('Restored original timing · automatic timing disabled',()=>{const previous=doc.originalTiming;if(!Array.isArray(previous))return;for(const p of doc.points){const t=previous.find(t=>t.id===p.id);if(t){p.duration=t.duration;p.wait=t.wait;}}doc.rig.autoTiming=false;delete doc.originalTiming;});
 $('fit-timing').onclick=()=>change('Fitted timing to configured limits',()=>{doc.rig.autoTiming=true;});
-$('view-onion').onclick=()=>{const enabled=$('view-onion').getAttribute('aria-pressed')!=='true';$('view-onion').setAttribute('aria-pressed',String(enabled));$('view-onion').classList.toggle('active',enabled);routeView.onion(enabled,Number($('onion-before').value),Number($('onion-after').value));};
-for(const id of ['onion-before','onion-after'])$(id).onchange=()=>{const n=Math.min(5,Math.max(0,Math.round(Number($(id).value)||0)));$(id).value=n;routeView.onion($('view-onion').getAttribute('aria-pressed')==='true',Number($('onion-before').value),Number($('onion-after').value));};
+$('view-onion').onclick=()=>{const enabled=$('view-onion').getAttribute('aria-pressed')!=='true';$('view-onion').setAttribute('aria-pressed',String(enabled));$('view-onion').classList.toggle('active',enabled);routeView.onion(enabled,Number($('onion-before').value),Number($('onion-after').value),Number($('onion-spacing').value)*distanceFactor(doc.units));};
+$('onion-spacing').onchange=()=>{const n=Number($('onion-spacing').value);$('onion-spacing').value=Number.isFinite(n)&&n>0?Math.min(100,n):.5;onionSpacing=Number($('onion-spacing').value)*distanceFactor(doc.units);routeView.onion($('view-onion').getAttribute('aria-pressed')==='true',Number($('onion-before').value),Number($('onion-after').value),Number($('onion-spacing').value)*distanceFactor(doc.units));};
+for(const id of ['onion-before','onion-after'])$(id).onchange=()=>{const n=Math.min(5,Math.max(0,Math.round(Number($(id).value)||0)));$(id).value=n;routeView.onion($('view-onion').getAttribute('aria-pressed')==='true',Number($('onion-before').value),Number($('onion-after').value),Number($('onion-spacing').value)*distanceFactor(doc.units));};
 $('view-follow').onclick=()=>{const enabled=$('view-follow').getAttribute('aria-pressed')!=='true';$('view-follow').setAttribute('aria-pressed',String(enabled));$('view-follow').classList.toggle('active',enabled);routeView.follow(enabled);};
 $('view-camera').innerHTML='<span class="camera-signal">'+icon('camera')+icon('wifi')+'</span>';
 rigView=mountRigControls({getDoc:()=>doc,change,getPlan:()=>motionPlan(doc),select,receipt,beforeOpen:()=>stopPreview('Motion settings opened'),onRigChange:()=>{manualAim=null;}});mountDivider();mountTooltips();

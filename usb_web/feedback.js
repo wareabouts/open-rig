@@ -55,6 +55,8 @@ export function mountFeedback({api,receipt,icon}){
  let swallowUntil=0;
  document.addEventListener('pointerdown',e=>{
   if(inside(e))return;
+  // The graph owns Alt-drag for proportional retiming; explicit Note picking still works.
+  if(!mode&&e.altKey&&e.button===0&&e.target.closest('#curve-plot'))return;
   if(mode==='pick'||e.altKey){e.preventDefault();e.stopImmediatePropagation();down={x:e.clientX,y:e.clientY,target:e.target};via=e.altKey?'alt-click':'bug-mode';}
   else if(mode==='compose'&&e.shiftKey){e.preventDefault();e.stopImmediatePropagation();targets.push(describe(e.target));elements.push(e.target);compose();}
  },true);

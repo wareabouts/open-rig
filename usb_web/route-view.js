@@ -1,9 +1,9 @@
-import {controls,arrivals} from './curves.mjs';
+import {controls,arrivals,distanceSamples} from './curves.mjs';
 import {sample,total,distanceFactor,motionPlan} from './sequence.mjs';
 // Orthographic 3D renderer. Dimensions in metres; only wheel diameter is calibrated.
 export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview=()=>{},cancel=()=>{}}){
  const ctx=canvas.getContext('2d');let yaw=-.55,pitch=.85,zoom=1,pan=[0,0],last=null,drag=null,hits=[];
- let cachedDoc=null,cachedPath=[],badPath=[],renderKey=null,geometry=null,draft=null,handleHits=[];let following=false,onion=false,onionBefore=1,onionAfter=1,targetHit=null;
+ let cachedDoc=null,cachedPath=[],distancePath=[],badPath=[],renderKey=null,geometry=null,draft=null,handleHits=[];let following=false,onion=false,onionBefore=1,onionAfter=1,onionSpacing=.5,targetHit=null;
  const colors={grid:'#303641',text:'#aeb9c8',path:'#73c8c1',rig:'#c3cbd6',wheel:'#555d6e',home:'#e8edf4'};
  function draw(doc,pose,selected,home,time=0){
   last=[doc,pose,selected,home,time];const r=canvas.getBoundingClientRect(),w=r.width,h=r.height,dpr=devicePixelRatio||1;
@@ -11,7 +11,19 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   const nextKey=[w,h,dpr,yaw,pitch,zoom,following,onion,onion?time:0,...pan,pose.x,pose.y,pose.heading,pose.pan,pose.tilt,pose.roll,pose.tx,pose.ty,pose.tz,selected,home?.x,home?.y,doc.units].join('|');
   if(cachedDoc===doc&&renderKey===nextKey)return;
   renderKey=nextKey;
-  if(cachedDoc!==doc){cachedDoc=doc;cachedPath=[];badPath=[];const bad=new Set((motionPlan(doc)?.issues||[]).map(issue=>issue.index));const duration=total(doc);if(doc.points.length)for(let i=0;i<=180;i++){const s=sample(doc,duration*i/180),p=s.pose,next=[p.x,p.y,.015];if(bad.has(s.index)&&cachedPath.length)badPath.push([cachedPath.at(-1),next]);cachedPath.push(next);}}
+  if(cachedDoc!==doc){
+   cachedDoc=doc;cachedPath=[];distancePath=[];badPath=[];
+   const bad=new Set((motionPlan(doc)?.issues||[]).map(issue=>issue.index));
+   // Sample every segment, so a long hold cannot consume all spatial resolution.
+   const times=arrivals(doc),sampleTimes=new Set([0,total(doc)]);
+   doc.points.forEach((p,i)=>{sampleTimes.add(times[i]);sampleTimes.add(times[i]+p.wait);if(i)for(let j=1;j<64;j++)sampleTimes.add(times[i-1]+doc.points[i-1].wait+p.duration*j/64);});
+   if(doc.points.length)for(const t of [...sampleTimes].sort((a,b)=>a-b)){
+    const s=sample(doc,t),p=s.pose,next=[p.x,p.y,.015],previous=cachedPath.at(-1);
+    if(bad.has(s.index)&&previous)badPath.push([previous,next]);
+    distancePath.push({t,distance:(distancePath.at(-1)?.distance||0)+(previous?Math.hypot(next[0]-previous[0],next[1]-previous[1]):0)});
+    cachedPath.push(next);
+   }
+  }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(!w||!h)return;
   const pts=[...doc.points,pose,home||{x:0,y:0}],range=following?2.6:Math.max(2,...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y))))+.6;
   const scale=drag?.edit?drag.geometry.scale:Math.min(w/(range*2.6),h/(range*1.6+1.5))*zoom;
@@ -66,8 +78,10 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   line([local([0,0,.02]),local([0,.55,.02])],'#fff',2);
   sphere(pose,alpha);ctx.restore();}
   if(onion&&doc.points.length>1){
-   const times=arrivals(doc),past=onionBefore?times.filter(t=>t<time-.001).slice(-onionBefore).reverse():[],future=times.filter(t=>t>time+.001).slice(0,onionAfter);
-   for(const [timeset,alpha,name] of [[past,.16,'From'],[future,.26,'Toward']])for(const [distance,t] of timeset.entries()){const p=sample(doc,t).pose,fade=1/(distance+1);rig(p,alpha*fade);ctx.save();ctx.globalAlpha=.55*fade;label([p.x,p.y,.9],name+' '+doc.points[times.indexOf(t)].name);ctx.restore();}
+   for(const ghost of distanceSamples(distancePath,time,onionSpacing,onionBefore,onionAfter)){
+    const p=sample(doc,ghost.time).pose,fade=1/ghost.step;rig(p,(ghost.sign<0?.16:.26)*fade);
+    ctx.save();ctx.globalAlpha=.55*fade;label([p.x,p.y,.9],(ghost.sign<0?'−':'+')+Number((ghost.step*onionSpacing/unit).toFixed(2))+' '+doc.units);ctx.restore();
+   }
   }
   rig(pose);
   ctx.fillStyle=colors.text;ctx.fillText(`Grid ${Number((step/unit).toFixed(2))} ${doc.units} · wheels ${Math.round((doc.rig?.wheel||.08)*1000)} mm · estimated rig`,12,20);ctx.fillText('Point / handle: drag XY · empty: orbit · Shift: pan',12,h-12);ctx.fillText('Frame guide: 16:9 · 50° (illustrative)',12,35);
@@ -107,5 +121,5 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
  canvas.onpointerup=()=>finish();canvas.onpointercancel=()=>finish(true);canvas.onlostpointercapture=()=>finish(true);canvas.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish(true);}};
  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.3,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));if(last)draw(...last);};
  new ResizeObserver(()=>{if(last)draw(...last);}).observe(canvas);
- return {draw,onion(value,before=1,after=1){onion=value;onionBefore=Math.max(0,Math.min(5,Math.round(before)||0));onionAfter=Math.max(0,Math.min(5,Math.round(after)||0));renderKey=null;if(last)draw(...last);},follow(value){following=value;pan=[0,0];renderKey=null;if(last)draw(...last);},getPreview:()=>draft,invalidate(){cachedDoc=null;renderKey=null;},view(kind){if(kind==='top'){pitch=Math.PI/2;yaw=0;}else if(kind==='orbit'){pitch=.85;yaw=-.55;}else{zoom=1;pan=[0,0];}if(last)draw(...last);}};
+ return {draw,onion(value,before=1,after=1,spacing=.5){onion=value;onionSpacing=Math.max(.01,Number(spacing)||.5);onionBefore=Math.max(0,Math.min(5,Math.round(before)||0));onionAfter=Math.max(0,Math.min(5,Math.round(after)||0));renderKey=null;if(last)draw(...last);},follow(value){following=value;pan=[0,0];renderKey=null;if(last)draw(...last);},getPreview:()=>draft,invalidate(){cachedDoc=null;renderKey=null;},view(kind){if(kind==='top'){pitch=Math.PI/2;yaw=0;}else if(kind==='orbit'){pitch=.85;yaw=-.55;}else{zoom=1;pan=[0,0];}if(last)draw(...last);}};
 }

@@ -49,3 +49,28 @@ export function rotateCurvePair(a,b,x,y,c,s){
  const combine=(wx,wy)=>{const map=new Map();for(const [list,w] of [[terms(x),wx],[terms(y),wy]])for(const t of list){const key=JSON.stringify([t.delta,t.controls]),item=map.get(key)||{...t,weight:0};item.weight+=t.weight*w;map.set(key,item);}return [...map.values()].filter(t=>Math.abs(t.weight)>1e-12);};
  return {curves:{},mix:{[x]:combine(c,-s),[y]:combine(s,c)}};
 }
+
+// Apply one time transform atomically; never retime selected axes twice.
+export function retimeSelection(doc, ids, amount, scale=false){
+ const times=arrivals(doc),chosen=new Set(ids);
+ if(!Number.isFinite(amount)||(scale&&amount<=0))throw Error('Enter a positive timing scale.');
+ const next=times.map((t,i)=>i&&chosen.has(doc.points[i].id)?(scale?t*amount:t+amount):t);
+ const durations=next.map((t,i)=>i?t-next[i-1]-doc.points[i-1].wait:doc.points[0].duration);
+ if(durations.some((d,i)=>i&&(d<.1-1e-8||d>600)))throw Error('Selected keys would cross another pose or hold. Select more keys or use a smaller timing change.');
+ doc.points.forEach((p,i)=>{if(i)p.duration=durations[i];});
+}
+
+// Arc length lookup on cached sampled positions. Stationary intervals add no distance.
+export function distanceSamples(path,time,spacing,before,after){
+ if(path.length<2||!Number.isFinite(spacing)||spacing<=0)return [];
+ let i=path.findIndex(p=>p.t>=time);if(i<0)i=path.length-1;
+ const a=path[Math.max(0,i-1)],b=path[i],u=b.t===a.t?0:Math.max(0,Math.min(1,(time-a.t)/(b.t-a.t))),at=a.distance+(b.distance-a.distance)*u;
+ const result=[];
+ for(const [sign,count] of [[-1,before],[1,after]])for(let n=1;n<=count;n++){
+  const distance=at+sign*n*spacing;if(distance<0||distance>path.at(-1).distance)break;
+  const j=path.findIndex(p=>p.distance>=distance),q=path[Math.max(0,j-1)],r=path[j];
+  const f=r.distance===q.distance?0:(distance-q.distance)/(r.distance-q.distance);
+  result.push({time:q.t+(r.t-q.t)*f,step:n,sign});
+ }
+ return result;
+}

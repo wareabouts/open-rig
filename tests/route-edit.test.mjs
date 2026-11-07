@@ -4,13 +4,13 @@ import {mountRoute} from '../usb_web/route-view.js';
 import {blank,point,origin} from '../usb_web/sequence.mjs';
 function setup(aim=false){
  globalThis.devicePixelRatio=1;globalThis.ResizeObserver=class{observe(){}};
- let labels=[],arcs=[],commits=[],previews=[],cancelled=0;
+ let menus=[],labels=[],arcs=[],commits=[],previews=[],cancelled=0;
  const ctx=new Proxy({fillText:(...args)=>labels.push(args),arc:(...args)=>arcs.push(args),clearRect:()=>{arcs=[];}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:800,height:300,left:0,top:0}),setPointerCapture(){}};
  const doc={...blank(),points:[point(origin(),'a','A'),point({...origin(),y:2},'b','B')]};
  if(aim){doc.rig={...doc.rig,aimMode:'target'};doc.points.forEach((p,i)=>Object.assign(p,{tx:i+1,ty:1,tz:1}));}
- const view=mountRoute(canvas,{select(){},commit:d=>commits.push(d),preview:d=>previews.push(d),cancel:()=>cancelled++});view.view('top');view.draw(doc,origin(),'a',null);
- return {view,labels,canvas,doc,commits,previews,arcs:()=>arcs,cancelled:()=>cancelled};
+ const view=mountRoute(canvas,{contextMenu:m=>menus.push(m),select(){},commit:d=>commits.push(d),preview:d=>previews.push(d),cancel:()=>cancelled++});view.view('top');view.draw(doc,origin(),'a',null);
+ return {view,menus,labels,canvas,doc,commits,previews,arcs:()=>arcs,cancelled:()=>cancelled};
 }
 const event=(x,y)=>({clientX:x,clientY:y,pointerId:1,preventDefault(){}});
 test('point drag updates X/Y only and commits once on release',()=>{
@@ -42,4 +42,16 @@ test('aim handle height drag preserves XY while changing the vertical curve',()=
  const s=setup(true);s.view.aimAxis('z');const [x,y]=s.arcs().find(a=>a[2]===6&&a[0]!==400);
  s.canvas.onpointerdown(event(x,y));s.canvas.onpointermove(event(x,y-25));s.canvas.onpointerup();const c=s.commits[0].points[1].curves;
  assert.ok(c.tz[1]>0);assert.equal(c.tx[1],0);assert.equal(c.ty[1],0);
+});
+
+test('right-click opens the correct base or aim menu without starting a drag',()=>{
+ const s=setup(true),[x,y]=s.arcs()[0];assert.equal(s.commits.length,0);
+ s.canvas.onpointerdown({...event(x,y),button:2});s.canvas.onpointerup();assert.equal(s.menus[0].aim,false);assert.equal(s.menus[0].id,'a');
+ const l=s.labels.find(l=>l[0]==='Aim A');s.canvas.onpointerdown({...event(l[1]-5,l[2]+5),button:2});s.canvas.onpointerup();assert.equal(s.menus[1].aim,true);assert.equal(s.menus[1].id,'a');
+ s.canvas.onpointerdown({...event(1,1),button:2});s.canvas.onpointerup();assert.equal(s.menus.length,2);
+});
+
+test('right drag pans even over a vertex and opens no easing menu',()=>{
+ const s=setup(),[x,y]=s.arcs()[0];s.canvas.onpointerdown({...event(x,y),button:2});s.canvas.onpointermove(event(x+30,y+20));s.canvas.onpointerup();s.canvas.oncontextmenu(event(x+30,y+20));
+ assert.equal(s.menus.length,0);assert.equal(s.commits.length,0);assert.equal(s.arcs()[0][0],x+30);assert.equal(s.arcs()[0][1],y+20);
 });

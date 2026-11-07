@@ -74,3 +74,15 @@ export function distanceSamples(path,time,spacing,before,after){
  }
  return result;
 }
+
+// Presets affect the segments on either side of a pose, in only the named axes.
+export function applyPreset(doc,id,axes,kind){
+ const index=doc.points.findIndex(p=>p.id===id);
+ if(index<0)throw Error('Select an existing pose before changing easing.');
+ if(!['smooth','linear','in','out'].includes(kind)||axes.some(k=>!channels.includes(k)))throw Error('Unknown easing preset or channel.');
+ for(const i of [index,index+1]){
+  if(i<1||i>=doc.points.length)continue;
+  const a=doc.points[i-1],b=doc.points[i];b.curves??={};
+  for(const k of axes){const delta=(b[k]||0)-(a[k]||0);if(b.curveMix)delete b.curveMix[k];b.curves[k]=kind==='linear'?[1/3,delta/3,2/3,-delta/3]:kind==='in'?[.42,0,1,0]:kind==='out'?[0,0,.58,0]:[1/3,0,2/3,0];}
+ }
+}

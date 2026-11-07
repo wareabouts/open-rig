@@ -1,4 +1,4 @@
-import {channels,channelNames,controls,curveValue,arrivals,retime,retimeSelection} from './curves.mjs';
+import {channels,channelNames,controls,curveValue,arrivals,retime,retimeSelection,applyPreset} from './curves.mjs';
 import {distanceFactor,total} from './sequence.mjs';
 const NS='http://www.w3.org/2000/svg';
 export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,isPlaying,preview}){
@@ -52,7 +52,7 @@ export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,
  }
  $('keys-all').onclick=()=>{selectedKeys=new Set(getDoc().points.map(p=>p.id));selectionOwner=getSelected();render();};
  $('keys-scale-apply').onclick=()=>{if(isPlaying())return;try{if(!selectedKeys.size)throw Error('Select keys or choose Select all keys first.');const d=structuredClone(getDoc());retimeSelection(d,[...selectedKeys],Number($('keys-scale').value)/100,true);commit(d,'Scaled selected timing');}catch(error){receipt(error.message,true);}};
- function mode(kind){const d=structuredClone(getDoc()),index=d.points.findIndex(p=>p.id===getSelected());if(index<0){receipt('Select a keyframe before changing its handles.',true);return;}for(const i of [index,index+1]){if(i<1||i>=d.points.length)continue;const a=d.points[i-1],b=d.points[i],delta=(b[channel]||0)-(a[channel]||0);b.curves??={};if(b.curveMix)delete b.curveMix[channel];b.curves[channel]=kind==='linear'?[1/3,delta/3,2/3,-delta/3]:kind==='in'?[.42,0,1,0]:kind==='out'?[0,0,.58,0]:[1/3,0,2/3,0];}commit(d,'Applied '+kind+' interpolation');$('curve-menu').hidden=true;}
+ function mode(kind){const d=structuredClone(getDoc());try{applyPreset(d,getSelected(),[channel],kind);commit(d,'Applied '+kind+' interpolation');$('curve-menu').hidden=true;}catch(error){receipt(error.message,true);}}
  $('curve-flat').onclick=()=>mode('smooth');$('curve-linear').onclick=()=>mode('linear');$('curve-in').onclick=()=>mode('in');$('curve-out').onclick=()=>mode('out');$('curve-hold').onclick=()=>{$('curve-menu').hidden=true;document.getElementById('hold').click();};$('curve-fit').onclick=()=>render();
  $('key-form').onsubmit=e=>{e.preventDefault();const d=structuredClone(getDoc()),index=d.points.findIndex(p=>p.id===getSelected());if(index<0)return;try{if(index)retime(d,index,Number($('key-time').value));const value=Number($('key-value').value)*factor(d);if(!Number.isFinite(value)||value!==limit(value))throw Error('Value is outside this channel’s planning limits.');d.points[index][channel]=value;commit(d,'Updated keyframe');}catch(error){receipt(error.message,true);}};
  svg.onpointerdown=e=>{

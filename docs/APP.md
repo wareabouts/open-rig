@@ -20,7 +20,7 @@ Rehearse, Pause, Stop preview and Go to start use the same sampler as the graph 
 
 ## Spatial preview
 
-Drag to orbit, Shift-drag to pan, scroll to zoom. 3D orbit and Top snap the view; Frame all resets zoom/pan. Click a route marker to select its pose. The shared ft/m controls affect grid spacing, numeric properties and graph distance channels. The renderer uses orthographic 3D projection onto Canvas, with a tripod, camera body, aim direction, wheel circles and floor grid. Wheel diameter is 80 mm, nominal circumference about 251 mm; all other rig dimensions are placeholders. This is not a clearance model. No 3D asset or CDN dependency is required.
+Left-drag empty space to orbit, right-drag or Shift-drag to pan, scroll to zoom. Right-click a base vertex or aim ball without dragging to choose easing. 3D orbit and Top snap the view; Frame all resets zoom/pan. Click a route marker to select its pose. The shared ft/m controls affect grid spacing, numeric properties and graph distance channels. The renderer uses orthographic 3D projection onto Canvas, with a tripod, camera body, aim direction, wheel circles and floor grid. Wheel diameter is 80 mm, nominal circumference about 251 mm; all other rig dimensions are placeholders. This is not a clearance model. No 3D asset or CDN dependency is required.
 
 The default base rotation follows the camera path using the differential-drive model described below. Optional keyed rotation can describe sideways motion; sampled wheel-slip checks flag those transitions. Wheel calibration and collision detection remain future work. Bézier handles may overshoot pose values. Nothing in the graph establishes certified hardware travel/speed limits.
 
@@ -255,3 +255,11 @@ Aim target mode shows each saved aim ball and a purple sampled target trajectory
 Spatial handle editing links TX/TY/TZ timing fractions to TX, giving one 3D cubic segment. It preserves target endpoints, base curves and authored arrival times. The existing automatic timing pass may extend a shot to meet configured limits. Rotated compound target curves show an explanation instead of misleading handles; use a graph interpolation preset to replace those compound curves first. A completed drag is one Undo step; cancellation discards the draft. Target geometry shares the document cache with the base path.
 
 Earlier onion skins are blue, later skins red, including tripod, camera framing and aim sphere. The current rig keeps its normal colors. Distance spacing and fading are unchanged. Tests cover XY and height handle changes, target height movement, cancellation and tint isolation; in-app checks verified XY/height edits and Undo without hardware movement.
+
+## Path easing menu and right-button navigation, 2026-11-07
+
+Right-click a saved base point or aim ball to choose Smooth / flatten, Linear, Ease in or Ease out. The menu labels its scope: Base XY or Aim XYZ. Presets replace that scope's curves on the adjacent incoming and outgoing segments, matching the graph presets through the shared `applyPreset` helper. They preserve point positions and unrelated channels. Automatic rig timing may subsequently adjust duration. Undo restores the complete pre-edit shot.
+
+Right-button movement of at least four screen pixels pans, even when the gesture starts on a vertex. It suppresses the easing menu on release and never edits a point. A stationary right-click opens the menu; Shift-left-drag remains available for panning. Alt-right-click retains feedback capture. Menu arrow keys navigate, Escape dismisses, and playback blocks easing edits.
+
+Validation: 41 Node tests passed, including preset scope, adjacent segments, menu hit selection and right-drag pan without edits or menu activation. In-app checks verified base/aim menus, applying aim easing and Undo. The right-button drag was verified through renderer pointer-handler tests. No hardware commands were sent.

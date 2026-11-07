@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {curveValue,retime,arrivals} from '../usb_web/curves.mjs';
+import {curveValue,retime,arrivals,applyPreset} from '../usb_web/curves.mjs';
 import {blank,point,origin,sample,validate} from '../usb_web/sequence.mjs';
 const shot=()=>({...blank(),points:[point(origin(),'a','A'),point({...origin(),y:3,roll:45},'b','B'),point({...origin(),y:5},'c','C')]});
 test('Bézier time inversion changes velocity without changing endpoints',()=>{
@@ -21,4 +21,12 @@ test('malformed curves and roll are rejected on import',()=>{
 test('equal-value flat keys produce a real hold across all channels',()=>{
  const d=shot();d.points[2]={...structuredClone(d.points[1]),id:'c',duration:2,curves:{y:[1/3,0,2/3,0]}};
  const p=sample(d,4).pose;assert.equal(p.y,3);assert.equal(p.roll,45);
+});
+
+test('spatial easing changes adjacent axes only, preserving timing and unrelated curves',()=>{
+ const d=shot();d.points.forEach((p,i)=>Object.assign(p,{tx:i,ty:i*2,tz:1}));d.points[1].curves={pan:[.1,2,.9,-2]};const before=structuredClone(d);
+ applyPreset(d,'b',['x','y'],'linear');assert.deepEqual(arrivals(d),arrivals(before));assert.deepEqual(d.points[1].curves.pan,before.points[1].curves.pan);
+ assert.deepEqual(d.points[1].curves.y,[1/3,1,2/3,-1]);assert.deepEqual(d.points[2].curves.y,[1/3,2/3,2/3,-2/3]);
+ const base=structuredClone(d.points[1].curves.y);applyPreset(d,'b',['tx','ty','tz'],'in');assert.deepEqual(d.points[1].curves.y,base);assert.deepEqual(d.points[2].curves.tz,[.42,0,1,0]);
+ assert.throws(()=>applyPreset(d,'missing',['x'],'linear'));
 });

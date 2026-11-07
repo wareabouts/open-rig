@@ -263,3 +263,9 @@ Right-click a saved base point or aim ball to choose Smooth / flatten, Linear, E
 Right-button movement of at least four screen pixels pans, even when the gesture starts on a vertex. It suppresses the easing menu on release and never edits a point. A stationary right-click opens the menu; Shift-left-drag remains available for panning. Alt-right-click retains feedback capture. Menu arrow keys navigate, Escape dismisses, and playback blocks easing edits.
 
 Validation: 41 Node tests passed, including preset scope, adjacent segments, menu hit selection and right-drag pan without edits or menu activation. In-app checks verified base/aim menus, applying aim easing and Undo. The right-button drag was verified through renderer pointer-handler tests. No hardware commands were sent.
+
+### Spatial smoothing correction, 2026-11-07
+
+The original Smooth / flatten path preset collapsed spatial handles to zero. That creates ease-to-stop timing along straight segments, not a rounded spatial corner. The path menu now calls this **Smooth path** and aligns the selected vertex's incoming/outgoing handles along the neighboring-point direction, with lengths one-third of each adjacent chord. XY or XYZ timing fractions are linked. Coincident segments retain zero handles; endpoints use a one-sided direction. This is geometric tangent alignment, not a guarantee of continuous speed or hardware feasibility. Other endpoint handles remain unchanged.
+
+The single-channel graph preset retains flat value-versus-time tangents. Regression tests distinguish rounded spatial paths from straight chords, cover 3D targets and repeated points, and preserve graph flatten behavior. All 43 Node tests passed. The corrected aim preset and Undo were checked in-app; the browser test edit was undone.

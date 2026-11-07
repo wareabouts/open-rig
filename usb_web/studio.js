@@ -196,8 +196,8 @@ const pathMenu=document.createElement('div');pathMenu.className='curve-menu';pat
 function closePathMenu(){pathMenu.hidden=true;}
 function openPathMenu({id,aim,x,y}){
  const heading=document.createElement('div');heading.textContent=(aim?'Aim XYZ':'Base XY')+' · adjacent segments';heading.className='muted';pathMenu.replaceChildren(heading);
- for(const [kind,label] of [['smooth','Smooth / flatten'],['linear','Linear'],['in','Ease in'],['out','Ease out']]){
-  const button=document.createElement('button');button.textContent=label;button.setAttribute('role','menuitem');button.title='Replace '+(aim?'aim':'base')+' curve handles on both sides of this pose with '+label.toLowerCase()+'.';
+ for(const [kind,label] of [['smooth','Smooth path'],['linear','Linear'],['in','Ease in'],['out','Ease out']]){
+  const button=document.createElement('button');button.textContent=label;button.setAttribute('role','menuitem');button.title=kind==='smooth'?'Align spatial handles through this vertex to round the path.':'Replace '+(aim?'aim':'base')+' curve handles on both sides of this pose with '+label.toLowerCase()+'.';
   button.onclick=()=>{closePathMenu();if(playing){receipt('Pause playback before changing easing.',true);return;}if(!commitEditor())return;change('Applied '+label.toLowerCase()+' to '+(aim?'aim':'base')+' curves',()=>applyPreset(doc,id,aim?['tx','ty','tz']:['x','y'],kind));};pathMenu.append(button);
  }
  pathMenu.hidden=false;pathMenu.style.left=Math.max(8,Math.min(innerWidth-pathMenu.offsetWidth-8,x))+'px';pathMenu.style.top=Math.max(8,Math.min(innerHeight-pathMenu.offsetHeight-8,y))+'px';pathMenu.querySelector('button').focus();

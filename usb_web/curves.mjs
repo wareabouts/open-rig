@@ -80,6 +80,18 @@ export function applyPreset(doc,id,axes,kind){
  const index=doc.points.findIndex(p=>p.id===id);
  if(index<0)throw Error('Select an existing pose before changing easing.');
  if(!['smooth','linear','in','out'].includes(kind)||axes.some(k=>!channels.includes(k)))throw Error('Unknown easing preset or channel.');
+ if(kind==='smooth'&&axes.length>1){
+  const current=doc.points[index],previous=doc.points[index-1],next=doc.points[index+1];
+  const vector=(a,b)=>axes.map(k=>(b[k]||0)-(a[k]||0));
+  const direction=vector(previous||current,next||current),length=Math.hypot(...direction);
+  for(const [segment,side,neighbor] of [[index,2,previous],[index+1,0,next]]){
+   if(!neighbor)continue;
+   const a=doc.points[segment-1],b=doc.points[segment],span=Math.hypot(...vector(current,neighbor));
+   b.curves??={};
+   axes.forEach((k,j)=>{const c=[...controls(a,b,k)];c[0]=1/3;c[2]=2/3;c[side+1]=length>1e-12?(side===2?-1:1)*direction[j]/length*span/3:0;b.curves[k]=c;if(b.curveMix)delete b.curveMix[k];});
+  }
+  return;
+ }
  for(const i of [index,index+1]){
   if(i<1||i>=doc.points.length)continue;
   const a=doc.points[i-1],b=doc.points[i];b.curves??={};

@@ -1,0 +1,115 @@
+/*
+ * Alex's starter tokens (alex-ui), taken from Freebird's src/styles/tokens.css.
+ * Dark is the default theme; light is a toggle via [data-theme="light"] (structured, rarely used).
+ * Rename "Freebird" bits freely; keep the ROLES: every colour means one thing.
+ *   --accent        the app's one action colour: interactive / primary action, active navigation.
+ *                   Pick the hue per app and keep it everywhere in that app; Freebird's teal is below.
+ *   --ai-*          purple: anything AI-generated or AI-suggested (hard rule, see AI-LOOK.md)
+ *   --ai-accepted*  an AI value the user locked in: a blend of "you" (the accent) and "AI" (purple)
+ *   --ok / --warn / --bad   done or on track / warning or deferred / behind, skipped, destructive
+ *   --repeat        a quiet second blue for "a different kind of item" (Freebird: repeating habits)
+ *
+ * Category colours (user-picked per category, e.g. per value or project), 12 options:
+ *   #4fd1c5 #60a5fa #f472b6 #fb923c #facc15 #4ade80 #f87171 #c084fc #38bdf8 #a3e635 #e879f9 #94a3b8
+ *   Keep category purples (#c084fc, #e879f9) away from anything AI, or drop them from the palette.
+ * Fixed meanings outside the palette:
+ *   "maintenance" type (Freebird's Upkeep) = steel #94a3b8 with a wrench icon; untagged = grey #64748b.
+ * Derived colours (use color-mix, not new tokens):
+ *   done items  = the item's own colour washed 60% toward #5b6270 (faded, never flat grey)
+ *   a row tint  = color-mix(in srgb, <category> 7%, var(--surface)); 11% on hover; 3% when done
+ *   "deferred" arc = warn 55% + bad;   "done for today" = ok 55% + accent;   overrun = item colour 62% toward warn
+ * Watch/native: mirror these by hand in the platform theme file; this CSS stays the source of truth.
+ */
+:root {
+  color-scheme: dark;
+
+  --bg: #0e1015;
+  --surface: #161922;
+  --surface-2: #1e222d;
+  --surface-3: #262b38;
+  --border: #2a2f3c;
+  --border-strong: #3a4152;
+
+  --text: #e9ecf3;
+  --text-muted: #9aa3b5;
+  --text-faint: #6b7385;
+
+  --accent: #4fd1c5;
+  --accent-strong: #2bb5a8;
+  --accent-bg: rgba(79, 209, 197, 0.12);
+  --on-accent: #06201d;
+
+  --ai: #b39cff;
+  --ai-strong: #9a7dff;
+  --ai-bg: rgba(179, 156, 255, 0.12);
+  --ai-border: rgba(179, 156, 255, 0.45);
+  /* AI suggestion the human explicitly locked in: a blend of "you" (accent teal/blue) and "AI" purple. */
+  --ai-accepted: #8fb8ff;
+  --ai-accepted-bg: linear-gradient(135deg, rgba(79, 209, 197, 0.14), rgba(179, 156, 255, 0.16));
+  --ai-accepted-border: rgba(143, 184, 255, 0.5);
+
+  --ok: #3ecf8e;
+  --ok-bg: rgba(62, 207, 142, 0.14);
+  --warn: #f5b942;
+  --warn-bg: rgba(245, 185, 66, 0.14);
+  --bad: #f06a6a;
+  --bad-bg: rgba(240, 106, 106, 0.14);
+
+  /* repeating tasks (habits): a quiet stripe on the row's left edge, a different kind of task */
+  --repeat: #6f9dff;
+
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-lg: 16px;
+
+  --font: 'Gabarito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --nav-h: 56px; /* bottom nav (mobile) */
+  --sidebar-w: 220px; /* desktop */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f7fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --surface-3: #e6e9ef;
+  --border: #dde1e9;
+  --border-strong: #c5cbd7;
+  --text: #171a21;
+  --text-muted: #5b6577;
+  --text-faint: #8a92a3;
+  --accent: #14998c;
+  --accent-strong: #0f7d72;
+  --accent-bg: rgba(20, 153, 140, 0.12);
+  --on-accent: #ffffff;
+  --ai: #7c5cff;
+  --ai-strong: #6543f0;
+  --ai-bg: rgba(124, 92, 255, 0.1);
+  --ai-border: rgba(124, 92, 255, 0.45);
+  --ai-accepted: #3f6fd6;
+  --ai-accepted-bg: linear-gradient(135deg, rgba(20, 153, 140, 0.12), rgba(124, 92, 255, 0.12));
+  --ai-accepted-border: rgba(63, 111, 214, 0.45);
+  --repeat: #3d6fd9;
+  --shadow: 0 8px 28px rgba(20, 24, 40, 0.14);
+  --shadow-sm: 0 2px 8px rgba(20, 24, 40, 0.1);
+}

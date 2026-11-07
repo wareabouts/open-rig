@@ -1,0 +1,37 @@
+.venv/
+__pycache__/
+*.pklg
+runs/
+vendor/
+tools/
+.video/
+output/Open-Gimbal-Stream.xml
+
+# Local environments, feedback state, and generated artifacts
+.venv-*/
+.DS_Store
+.bugs/
+output/
+tmp/
+*.pyc
+*.log
+/*.png
+/*.csv
+/result.json
+
+# Downloaded device diagnostics and generated reverse-engineering dumps
+/Bluetooth_Logging_Instructions.pdf
+/Bluetooth_macOS.mobileconfig
+/diagnostics/uvc-util/
+/diagnostics/**/*.txt
+/diagnostics/**/*.json
+/diagnostics/**/*.csv
+/research/*.txt
+/research/*.csv
+
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key

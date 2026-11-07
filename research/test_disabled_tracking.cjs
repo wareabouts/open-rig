@@ -1,0 +1,12 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',attrs:{},dataset:{},setAttribute(k,v){this.attrs[k]=v;},replaceChildren(){}});return nodes.get(id)};
+const ctx={$,online:true,tracking:false,cameraBusy:false,experimentRunning:false,visionBusy:false,targetBusy:false,savedCalibration:null,sampleCount:0,measurements:[],captureTips:['center'],ready:()=>false,cameraGeometry:()=>({available:true,camera:'native:test',width:1920,height:1080}),document:{createElement:()=>({})}};
+vm.createContext(ctx);const source=fs.readFileSync('web/tracking.js','utf8');vm.runInContext(source.slice(source.indexOf('function visionControls()'),source.indexOf('setInterval(visionControls')),ctx);ctx.visionControls();
+assert.equal($('tracking').disabled,true);
+assert.match($('tracking').dataset?.disabledReason||'',/calibrat/i,'Disabled Start tracking must explain its missing calibration');
+console.log('Tracking blocker explains calibration requirement.');
+ctx.savedCalibration={camera:'native:test',size:[1920,1080]};ctx.visionControls();assert.equal($('tracking').disabled,false);
+ctx.savedCalibration.size=[1280,720];ctx.visionControls();assert.equal($('tracking').disabled,true);assert.match($('tracking').dataset.disabledReason,/calibrat/i);
+ctx.online=false;ctx.visionControls();assert.match($('tracking').dataset.disabledReason,/backend/i);
+ctx.online=true;ctx.cameraGeometry=()=>({available:false});ctx.visionControls();assert.match($('tracking').dataset.disabledReason,/Enable camera/);
+console.log('Matching calibration enables tracking; wrong resolution, backend loss, and camera off each explain the blocker.');

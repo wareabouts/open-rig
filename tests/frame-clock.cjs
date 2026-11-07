@@ -1,0 +1,11 @@
+const vm=require('vm'),fs=require('fs'),assert=require('assert');
+const context={};vm.createContext(context);vm.runInContext(fs.readFileSync('web/frame-clock.js','utf8')+';this.Clock=FrameClock',context);
+let callback,requests=0,cancels=0,count=0;
+const video={requestVideoFrameCallback:f=>{callback=f;return ++requests;},cancelVideoFrameCallback:()=>cancels++};
+const clock=new context.Clock(video),receive=()=>count++;
+clock.next(receive);clock.next(receive);assert.equal(requests,1);
+callback(0,{mediaTime:1});assert.equal(count,1);
+clock.next(receive);callback(0,{mediaTime:1});assert.equal(count,1);
+callback(0,{mediaTime:2});assert.equal(count,2);
+clock.next(receive);clock.cancel();assert.equal(cancels,1);
+console.log('Frame callbacks: no duplicate scheduling, duplicate frame skipped, cancellation verified');

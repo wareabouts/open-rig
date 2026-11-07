@@ -1,0 +1,18 @@
+"""Generate a byte-coverage catalog, preserving unknown fields explicitly."""
+import csv
+from pathlib import Path
+rows=[]
+def add(op,offset,size,name,encoding,status):rows.append([op,offset,size,name,encoding,status])
+for i,name in enumerate(['gyro_tilt','gyro_roll','gyro_pan','encoder_tilt','encoder_roll','encoder_pan']):add('84',i*2,2,name,'signed BE16 / 10 degrees','live; mechanical/world-axis correspondence not fully mapped')
+for i,name in enumerate(['tilt','roll','pan']):add('84',12+i,1,name+'_torque_raw','unsigned byte in SDK','label traced; physical meaning deferred')
+add('84',15,1,'ai_state + orientation','tens digit AI state; units *90 orientation','AI export traced; orientation semantics unresolved')
+for offset,size,name,enc in [(16,1,'work_mode','0 PF, 1 PTF, 2 Lock, 3 POV'),(17,2,'voltage','unsigned BE16 /1000 V'),(19,1,'total_bars','low nibble'),(20,1,'filled_bars + charging','low nibble bars, bit7 charging'),(21,1,'sleep','raw enum'),(22,1,'overload','raw enum'),(23,1,'remote_flags','bit7 connected; other bits unknown'),(24,4,'unknown_tail','retain bytes')]:add('84',offset,size,name,enc,'live; unknowns explicitly retained')
+for i,name in enumerate(['rocker_pan_direction','rocker_pan_speed','rocker_tilt_direction','rocker_tilt_speed','preserved_byte4','motor_force','preserved_byte6','auto_roll_turn','activation_0','activation_1','activation_2','activation_3','unassigned_byte12','rocker_left_right_selection','work_mode','follow_speed_mode']):add('57',i,1,name,'raw byte; see PROTOCOL-READBACK.md','live; motor-force index 0..2, auto-roll >=2')
+for op,offset,size,name,enc,status in [('34 legacy',3,3,'BLE version','%d.%03d.%03d','live'),('34 selector1',4,3,'BLE version','%d.%03d.%03d','live'),('35',0,8,'gimbal firmware','ASCII','live'),('35',8,8,'trailing version-like bytes','ASCII','role unresolved'),('49',0,2,'status bytes','raw','live'),('49',2,2,'voltage','unsigned BE16 /1000','live'),('53',0,4,'company','raw','live'),('53',4,4,'device','raw/ASCII','live'),('53',8,4,'order','raw/ASCII','live'),('53',12,2,'extended','raw','live'),('54',0,8,'production date','YYYYMMDD ASCII','live'),('54',8,8,'serial code','ASCII','live'),('56',0,16,'follow parameters','raw; vendor parser only caches payload','live; unresolved fields'),('CB selector1',1,3,'remote version1','%d.%03d.%03d','live'),('CB selector1',4,3,'remote version2','%d.%03d.%03d','live'),('CB selector2',1,'remaining','remote BLE name','ASCII','live'),('CB selector3',1,'remaining','remote serial','ASCII','live'),('6C',0,2,'angle control flags','equals1 -> SDK enum 1..4','parser traced; meaning unresolved')]:add(op,offset,size,name,enc,status)
+for selector,name,encoding,status in [(1,'accelerometer offsets','three bytes: (v-100)/20; axis order unverified','live'),(3,'encoder offsets','three bytes: (v-100)/20; axis order unverified','live'),(7,'follow speed','tilt/pan/roll raw','no reply'),(9,'tone','byte1 raw','live'),(12,'triaxial motor force','tilt/roll/pan raw + auto state','SDK predicate excludes X3 SE; no reply'),(13,'custom follow','pan/tilt/roll/mode/custom raw','no reply')]:add('9A:'+str(selector),1,'selector dependent',name,encoding,status)
+add('C1:3',1,2,'inception speed/time','raw bytes','live; units unresolved')
+add('D2:1/3',1,'1 or 2','AB duration','minutes byte or BE16 seconds','no reply')
+add('C3:1',1,6,'motion control attributes','packed orientation/sensitivity/enable/speed','no reply')
+with Path('research/sdk-field-catalog.csv').open('w') as f:
+ w=csv.writer(f);w.writerow(['reply','payload_offset','bytes','field','encoding','evidence']);w.writerows(rows)
+print(len(rows),'field entries')

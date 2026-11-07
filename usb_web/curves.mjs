@@ -1,0 +1,51 @@
+// Bézier timing/value interpolation shared by the editor, playback and route preview.
+export const channels=['x','y','heading','pan','tilt','roll','tx','ty','tz'];
+export const channelNames={x:'Base X',y:'Base Y',heading:'Base rotation',pan:'Pan',tilt:'Tilt',roll:'Roll',tx:'Aim X',ty:'Aim Y',tz:'Aim height'};
+const cubic=(a,b,c,d,t)=>{const s=1-t;return s*s*s*a+3*s*s*t*b+3*s*t*t*c+t*t*t*d;};
+export function controls(a,b,channel){
+ const start=a[channel]||0,end=b[channel]||0;
+ const c=b.curves?.[channel];
+ return c||[1/3,b.easing==='linear'?(end-start)/3:0,2/3,b.easing==='linear'?(start-end)/3:0];
+}
+export function curveValue(a,b,channel,fraction){
+ const mix=b.curveMix?.[channel];
+ if(mix){const start=a[channel]||0,end=b[channel]||0;return start+(end-start)*fraction+mix.reduce((sum,t)=>sum+t.weight*(curveValue({v:0},{v:t.delta,curves:{v:t.controls}},'v',fraction)-t.delta*fraction),0);}
+
+ const [x1,d1,x2,d2]=controls(a,b,channel);let lo=0,hi=1;
+ for(let i=0;i<40;i++){const t=(lo+hi)/2;if(cubic(0,x1,x2,1,t)<fraction)lo=t;else hi=t;}
+ return cubic(a[channel]||0,(a[channel]||0)+d1,(b[channel]||0)+d2,b[channel]||0,(lo+hi)/2);
+}
+export function arrivals(doc){let t=0;return doc.points.map((p,i)=>{if(i)t+=p.duration;const arrival=t;t+=p.wait;return arrival;});}
+export function retime(doc,index,time){
+ const times=arrivals(doc);if(index===0)throw Error('The first pose stays at 0 seconds. Move a later keyframe.');
+ const min=times[index-1]+doc.points[index-1].wait+.1;
+ const max=index<doc.points.length-1?times[index+1]-doc.points[index].wait-.1:min+600-.1;
+ if(time<min||time>max)throw Error('Keep this keyframe after the previous hold and before the next pose, with at least 0.1 s to move.');
+ const delta=time-times[index];doc.points[index].duration+=delta;if(index+1<doc.points.length)doc.points[index+1].duration-=delta;
+}
+export function validateCurves(p){
+ if(p.curveMix!==undefined){
+  if(!p.curveMix||typeof p.curveMix!=='object'||Array.isArray(p.curveMix))throw Error('Invalid rotated curves.');
+  for(const [k,terms] of Object.entries(p.curveMix)){
+   if(!['x','y','tx','ty'].includes(k)||!Array.isArray(terms)||terms.length>32)throw Error('Invalid rotated curve channel.');
+   for(const t of terms){if(!Number.isFinite(t.weight)||Math.abs(t.weight)>4||!Number.isFinite(t.delta)||Math.abs(t.delta)>4000)throw Error('Invalid rotated curve values.');validateCurves({curves:{[k]:t.controls}});}
+  }
+ }
+ if(p.roll!==undefined&&(!Number.isFinite(p.roll)||Math.abs(p.roll)>180))throw Error('Roll must be between -180° and 180°.');
+ if(p.curves!==undefined){
+  if(!p.curves||typeof p.curves!=='object'||Array.isArray(p.curves))throw Error('Invalid curve handles.');
+  for(const [channel,c] of Object.entries(p.curves))if(!channels.includes(channel)||!Array.isArray(c)||c.length!==4||c.some(n=>typeof n!=='number'||!Number.isFinite(n)||Math.abs(n)>36000)||c[0]<0||c[2]>1||c[0]>c[2])throw Error('Curve handles must run forward in time and contain finite values.');
+ }
+}
+
+// A rotated pair with unequal Bezier time handles is not itself a single cubic.
+// Retain its exact weighted residuals; explicit handle edits replace that channel.
+export function rotateCurvePair(a,b,x,y,c,s){
+ const cx=controls(a,b,x),cy=controls(a,b,y);
+ if(!b.curveMix?.[x]&&!b.curveMix?.[y]&&cx[0]===cy[0]&&cx[2]===cy[2]){
+  return {curves:{[x]:[cx[0],c*cx[1]-s*cy[1],cx[2],c*cx[3]-s*cy[3]],[y]:[cy[0],s*cx[1]+c*cy[1],cy[2],s*cx[3]+c*cy[3]]},mix:{}};
+ }
+ const terms=k=>b.curveMix?.[k]||[{weight:1,delta:(b[k]||0)-(a[k]||0),controls:controls(a,b,k)}];
+ const combine=(wx,wy)=>{const map=new Map();for(const [list,w] of [[terms(x),wx],[terms(y),wy]])for(const t of list){const key=JSON.stringify([t.delta,t.controls]),item=map.get(key)||{...t,weight:0};item.weight+=t.weight*w;map.set(key,item);}return [...map.values()].filter(t=>Math.abs(t.weight)>1e-12);};
+ return {curves:{},mix:{[x]:combine(c,-s),[y]:combine(s,c)}};
+}

@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let now=1000,scheduled,labels=[],ctx={globalAlpha:1,measureText:s=>({width:s.length*7})};
+for(const key of ['clearRect','fillRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash','arc'])ctx[key]=()=>{};
+ctx.fillText=t=>labels.push(t);
+const canvas={width:1280,height:720,getContext:()=>ctx};
+const source=fs.readFileSync('web/tracking.js','utf8').split("$('showTrackerOverlay').onchange")[0];
+const context={FrameClock:class {},cameraStream:{},tracking:true,Date:{now:()=>now},setTimeout:f=>{scheduled=f;},clearTimeout:()=>{},$:id=>id==='trackerOverlay'?canvas:{checked:true}};
+vm.createContext(context);vm.runInContext(fs.readFileSync('web/overlay-hold.js','utf8')+source,context);
+const good={valid:true,capture_epoch_ms:1000,frame_size:[1280,720],detections:[],overlay_axes:[],cube_overlay:{faces:[],axes:[[10,10],[20,10],[10,20],[15,15]],position_mm:[0,0,300]}};
+context.drawTrackerOverlay(good);
+now=1150;context.drawTrackerOverlay({valid:false,capture_epoch_ms:1150,frame_size:[1280,720]});
+assert(labels.some(x=>x.includes('HELD')));assert.equal(good.valid,true);
+now=1350;scheduled();assert.equal(ctx.globalAlpha,.5);
+labels=[];now=1500;scheduled();assert.equal(labels.length,0);
+console.log('Actual canvas renderer holds/fades/expires without modifying valid measurement');

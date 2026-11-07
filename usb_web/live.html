@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Gimbal · Control</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<main>
+<section class="connection-strip" aria-label="Connection path">
+<div class="path-node" id="esp-node"><div><strong>ESP32</strong><span id="usb-summary">Not connected</span></div><span class="dot" id="usb-dot"></span></div>
+<div class="path-node" id="gimbal-node"><div><strong>iSteady X3 SE</strong><span id="gimbal-summary">Waiting for ESP32</span></div><span class="dot" id="gimbal-dot"></span></div>
+</section>
+<div id="alert" class="alert" role="alert" hidden><span id="alert-text"></span><button id="dismiss" class="text-button">Dismiss</button></div>
+<div class="workspace">
+<aside class="setup card">
+<div class="setup-step"><div class="step-body"><label for="port">USB device</label><div class="port-row"><select id="port"><option value="">Looking for USB devices…</option></select><button id="refresh" class="icon-button" aria-label="Refresh USB ports" title="Refresh USB ports">↻</button></div><button id="connect-usb" class="primary">Connect ESP32</button><button id="disconnect-usb" class="text-button" hidden>Disconnect USB</button><p class="inline-state" id="usb-help">Select your ESP32’s USB port to begin.</p></div></div>
+<div class="setup-step"><div class="step-body"><p>Power it on nearby. Keep Hohem Joy and the Mac’s Bluetooth connection closed.</p><div class="device-name">SX3S-B4R2WR </div><button id="connect-gimbal" class="secondary" disabled>Connect gimbal</button><button id="disconnect-gimbal" class="text-button" hidden>Disconnect gimbal</button><p class="inline-state" id="gimbal-help">Connect the ESP32 first.</p></div></div>
+</aside>
+<section class="control card" aria-label="Motion controls"><div class="control-top"><span class="pill" id="motion-state">OFFLINE</span></div>
+<div class="joystick-wrap"><span class="joy-label top">TILT UP</span><span class="joy-label left">PAN LEFT</span><span class="joy-label right">PAN RIGHT</span><span class="joy-label bottom">TILT DOWN</span><div id="joystick" class="joystick" role="button" tabindex="0" aria-label="Pan and tilt joystick. Hold and drag, or hold arrow keys. Release to ease out." aria-disabled="true"><div class="joy-cross x"></div><div class="joy-cross y"></div><div class="joy-ring"></div><div id="joy-thumb" class="joy-thumb"></div></div></div>
+<div class="speed-setting"><label for="speed">Maximum speed <output id="speed-value">20 / 480</output></label><input id="speed" type="range" min="1" max="480" value="20"><div class="speed-labels"><span>Gentle</span><span>Faster</span></div></div>
+<p id="speed-note" class="speed-note" hidden>High speed: allow extra room to stop. Earlier pan tests at 480 traveled about 4–5° after Stop.</p>
+<div class="ramp-settings"><div><label for="acceleration">Acceleration <output id="acceleration-value">0.6 s</output></label><input id="acceleration" type="range" min="0" max="3" step="0.1" value="0.6"></div><div><label for="deceleration">Deceleration <output id="deceleration-value">0.8 s</output></label><input id="deceleration" type="range" min="0" max="3" step="0.1" value="0.8"></div></div><p class="ramp-help">Time from rest to selected speed, and back. Release eases out; Stop stops immediately. Settings apply to the next hold.</p>
+<div class="joy-readout"><span>Pan <strong id="pan-value">0</strong></span><span>Tilt <strong id="tilt-value">0</strong></span><span>Release to ease out</span></div>
+<p class="control-help" id="control-help">Connect your ESP32 and gimbal to enable motion.</p>
+<button id="stop" class="stop-button" disabled><span class="stop-icon"></span>Stop motion <kbd>SPACE</kbd></button>
+
+</section>
+</div>
+<section class="activity card"><div class="activity-head"><span id="status-age">No status received</span></div><ol id="events"><li class="empty-event">Connection and motion updates will appear here.</li></ol><details><summary>Connection details</summary><dl><dt>Gimbal address</dt><dd>E3:25:26:04:4A:0D</dd><dt>Validated status replies</dt><dd id="status-count">0</dd><dt>Raw mode code</dt><dd id="mode">—</dd><dt>Session log</dt><dd id="journal">—</dd></dl></details></section>
+</main><script src="/app.js"></script>
+</body></html>

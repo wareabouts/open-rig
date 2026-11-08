@@ -110,7 +110,8 @@ $('update-aim').onclick=()=>selectedAction(p=>{p.pan=pose.pan;p.tilt=pose.tilt;p
 $('hold').onclick=()=>{if(doc.points.length>=MAX_POINTS){receipt('Delete a pose before adding a hold; the limit is 32.',true);return;}selectedAction(p=>{const q={...clone(p),curves:{},id:crypto.randomUUID(),name:(p.name+' hold').slice(0,60),duration:1,wait:0};doc.points.splice(doc.points.indexOf(p)+1,0,q);selected=q.id;},'Added 1-second hold · drag its keyframe to adjust the length');};
 $('duplicate').onclick=()=>{if(doc.points.length>=MAX_POINTS){receipt('The 32-point limit has been reached.',true);return;}selectedAction(p=>{const q={...p,id:crypto.randomUUID(),name:(p.name+' copy').slice(0,60)};doc.points.splice(doc.points.indexOf(p)+1,0,q);selected=q.id;},'Duplicated point');};
 for(const [id,delta] of [['earlier',-1],['later',1]])$(id).onclick=()=>selectedAction(p=>{const i=doc.points.indexOf(p),j=i+delta;if(j>=0&&j<doc.points.length){doc.points.splice(i,1);doc.points.splice(j,0,p);}},'Reordered point');
-$('delete').onclick=()=>selectedAction(p=>{doc.points=doc.points.filter(q=>q.id!==p.id);selected=null;},'Deleted point · Undo restores it');
+function deletePose(id){if(!id||!commitEditor())return;change('Deleted pose · Undo restores it',()=>{doc.points=doc.points.filter(p=>p.id!==id);selected=null;invalidateMotion(doc);elapsed=Math.min(elapsed,total(doc));pose=sample(doc,elapsed).pose;});}
+$('delete').onclick=()=>deletePose(selected);
 $('move-here').onclick=()=>{if(!commitEditor())return;const p=doc.points.find(p=>p.id===selected);if(p){pose=sample(doc,arrivals(doc)[doc.points.indexOf(p)]).pose;referenced=true;renderPose();receipt('Preview moved to '+p.name+' · no hardware movement');}};
 $('go-start').onclick=()=>{if(!commitEditor())return;stopPreview('Preview returned to start');elapsed=0;pose=sample(doc,0).pose;referenced=true;render();};
 $('play').onclick=()=>{if(!commitEditor()||doc.points.length<2)return;if(elapsed>=total(doc))elapsed=0;pose=sample(doc,elapsed).pose;referenced=true;playing=true;keys.clear();frames=[];captureShot=clone(doc);render();receipt('Rehearsal started · no hardware movement');};
@@ -205,12 +206,13 @@ function openPathMenu({id,aim,x,y}){
 document.addEventListener('pointerdown',e=>{if(!pathMenu.contains(e.target))closePathMenu();});
 document.addEventListener('keydown',e=>{if(pathMenu.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closePathMenu();$('map').focus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const buttons=[...pathMenu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();}},true);
 document.addEventListener('scroll',closePathMenu,true);window.addEventListener('resize',closePathMenu);
-routeView=mountRoute($('map'),{select,contextMenu:openPathMenu,canEdit:()=>{if(playing){receipt('Pause playback before moving points or handles.',true);return false;}return commitEditor();},
+const routeTrash=document.createElement('button');routeTrash.id='route-delete';routeTrash.className='point-trash';routeTrash.hidden=true;routeTrash.innerHTML=icon('trash');$('map').parentElement.append(routeTrash);routeTrash.onclick=()=>deletePose(routeTrash.dataset.pointId);
+routeView=mountRoute($('map'),{select,selectionPosition:anchor=>{routeTrash.hidden=!anchor||playing||workspace==='remote';if(!anchor)return;routeTrash.dataset.pointId=anchor.id;routeTrash.title='Delete whole pose '+anchor.name+' (base and aim). Undo restores it.';routeTrash.setAttribute('aria-label','Delete pose '+anchor.name+' from preview');routeTrash.style.left=Math.max(2,Math.min(anchor.width-34,anchor.point[0]+16))+'px';routeTrash.style.top=Math.max(2,Math.min(anchor.height-30,anchor.point[1]-34))+'px';},contextMenu:openPathMenu,canEdit:()=>{if(playing){receipt('Pause playback before moving points or handles.',true);return false;}return commitEditor();},
  commit:(next,message)=>change(message,()=>{doc=next;pose=sample(doc,elapsed).pose;}),
  preview:()=>graphView?.render(elapsed),cancel:()=>render()
 });
 for(const [id,view] of [['view-orbit','orbit'],['view-top','top'],['view-fit','fit']])$(id).onclick=()=>routeView.view(view);
-graphView=mountGraph($('graph-editor'),{getDoc:()=>routeView?.getPreview()||doc,getSelected:()=>selected,select,receipt,isPlaying:()=>playing,preview:next=>routeView.draw(next,sample(next,elapsed).pose,selected,home,elapsed),
+graphView=mountGraph($('graph-editor'),{getDoc:()=>routeView?.getPreview()||doc,getSelected:()=>selected,select,remove:deletePose,receipt,isPlaying:()=>playing,preview:next=>routeView.draw(next,sample(next,elapsed).pose,selected,home,elapsed),
  commit:(next,message)=>{if(!commitEditor())return;change(message,()=>{doc=next;pose=sample(doc,elapsed).pose;});},
  scrub:t=>{if(!commitEditor())return;elapsed=t;pose=sample(doc,t).pose;referenced=true;render();}
 });

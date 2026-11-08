@@ -1,9 +1,9 @@
 import {controls,arrivals,distanceSamples} from './curves.mjs';
 import {sample,total,distanceFactor,motionPlan} from './sequence.mjs';
 // Orthographic 3D renderer. Dimensions in metres; only wheel diameter is calibrated.
-export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview=()=>{},cancel=()=>{},contextMenu=()=>{}}){
+export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview=()=>{},cancel=()=>{},contextMenu=()=>{},selectionPosition=()=>{}}){
  const ctx=canvas.getContext('2d');let yaw=-.55,pitch=.85,zoom=1,pan=[0,0],last=null,drag=null,hits=[];
- let cachedDoc=null,cachedPath=[],cachedAim=[],distancePath=[],badPath=[],renderKey=null,geometry=null,draft=null,handleHits=[];let following=false,onion=false,onionBefore=1,onionAfter=1,onionSpacing=.5,targetHits=[],aimAxis='xy';
+ let cachedDoc=null,cachedPath=[],cachedAim=[],distancePath=[],badPath=[],renderKey=null,geometry=null,draft=null,handleHits=[];let following=false,onion=false,onionBefore=1,onionAfter=1,onionSpacing=.5,targetHits=[],aimAxis='xy',selectionKind='base';
  const colors={grid:'#303641',text:'#aeb9c8',path:'#73c8c1',rig:'#c3cbd6',wheel:'#555d6e',home:'#e8edf4'};
  function draw(doc,pose,selected,home,time=0){
   last=[doc,pose,selected,home,time];const r=canvas.getBoundingClientRect(),w=r.width,h=r.height,dpr=devicePixelRatio||1;
@@ -102,6 +102,8 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
    }
   }
   rig(pose);
+  const chosen=doc.points.find(p=>p.id===selected),anchor=chosen?(selectionKind==='aim'&&doc.rig?.aimMode==='target'?[chosen.tx,chosen.ty,chosen.tz]:[chosen.x,chosen.y,.03]):null;
+  selectionPosition(anchor&&!drag?{id:chosen.id,name:chosen.name,point:project(anchor),width:w,height:h}:null);
   ctx.fillStyle=colors.text;ctx.fillText(`Grid ${Number((step/unit).toFixed(2))} ${doc.units} · wheels ${Math.round((doc.rig?.wheel||.08)*1000)} mm · estimated rig`,12,20);ctx.fillText(doc.rig?.aimMode==='target'?`Aim ball / handle: ${aimAxis==='z'?'height':'XY'} · empty: orbit · right-drag: pan`:'Point / handle: drag XY · empty: orbit · right-drag: pan',12,h-12);ctx.fillText('Frame guide: 16:9 · 50° (illustrative)',12,35);
   if(drag?.edit&&draft){const target=drag.edit==='target'?draft.points.find(p=>p.id===drag.id):null;const p=target?{x:target.tx,y:target.ty,z:target.tz}:drag.edit==='point'?draft.points.find(p=>p.id===drag.id):drag.position;if(p)ctx.fillText(`X ${(p.x/unit).toFixed(2)} · Y ${(p.y/unit).toFixed(2)}${p.z===undefined?'':' · Z '+(p.z/unit).toFixed(2)} ${doc.units} · Esc cancels`,12,50);}
  }
@@ -114,7 +116,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   const handle=!target&&!e.shiftKey&&handleHits.find(p=>Math.hypot(p.x-x,p.y-y)<10);
   const hit=!target&&!handle&&!e.shiftKey&&[...hits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).find(p=>Math.hypot(p.x-x,p.y-y)<12);
   if((target||handle||hit)&&!canEdit())return;
-  if(target)select(target.id);else if(hit)select(hit.id);
+  if(target){selectionKind='aim';select(target.id);}else if(hit){selectionKind='base';select(hit.id);}
   drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,yaw,pitch,pan:[...pan],shift:e.shiftKey,aimAxis,geometry:{...geometry},edit:target?'target':handle?'handle':hit?'point':null,id:target?.id||hit?.id,handle,moved:false,original:last[0]};
  };
  canvas.oncontextmenu=e=>{if(!e.altKey)e.preventDefault();};
@@ -124,7 +126,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   const nearest=list=>[...list].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).find(p=>Math.hypot(p.x-x,p.y-y)<13);
   const aim=nearest(targetHits),hit=aim||nearest(hits);
   if(!hit||!canEdit())return;
-  select(hit.id);contextMenu({id:hit.id,aim:!!aim,x:e.clientX,y:e.clientY});
+  selectionKind=aim?'aim':'base';select(hit.id);contextMenu({id:hit.id,aim:!!aim,x:e.clientX,y:e.clientY});
  };
  canvas.onpointermove=e=>{
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
@@ -153,7 +155,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   }
   if(drag.shift)pan=[drag.pan[0]+dx,drag.pan[1]+dy];else{yaw=drag.yaw+dx*.008;pitch=Math.max(.15,Math.min(Math.PI/2,drag.pitch+dy*.008));}if(last)draw(...last);
  };
- function finish(abort=false){if(!drag)return;if(drag.right){const right=drag;drag=null;if(!abort&&!right.moved)openVertexMenu({clientX:right.x,clientY:right.y});return;}const edited=drag.edit&&drag.moved,next=draft,type=drag.handle?.aim?'aim-handle':drag.edit;drag=null;draft=null;if(edited&&!abort)commit(next,type==='aim-handle'?'Reshaped aim curve · XYZ handle timing linked':type==='target'?'Moved aim target':type==='point'?'Moved pose X/Y':'Reshaped path · X/Y handle timing linked');else if(edited)cancel();}
+ function finish(abort=false){if(!drag)return;if(drag.right){const right=drag;drag=null;if(!abort&&!right.moved)openVertexMenu({clientX:right.x,clientY:right.y});renderKey=null;if(last)draw(...last);return;}const edited=drag.edit&&drag.moved,next=draft,type=drag.handle?.aim?'aim-handle':drag.edit;drag=null;draft=null;if(edited&&!abort)commit(next,type==='aim-handle'?'Reshaped aim curve · XYZ handle timing linked':type==='target'?'Moved aim target':type==='point'?'Moved pose X/Y':'Reshaped path · X/Y handle timing linked');else if(edited)cancel();else{renderKey=null;if(last)draw(...last);}}
  canvas.onpointerup=()=>finish();canvas.onpointercancel=()=>finish(true);canvas.onlostpointercapture=()=>finish(true);canvas.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish(true);}};
  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.3,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));if(last)draw(...last);};
  new ResizeObserver(()=>{if(last)draw(...last);}).observe(canvas);

@@ -41,3 +41,8 @@ body[data-workspace=remote] .onion-tools{display:none}
 @media(max-width:760px){.toolbar>.segmented{order:0}.toolbar>button{order:1}.toolbar #connection-status{order:2;flex:0 0 100%;width:100%;flex-wrap:nowrap;margin-bottom:4px}}
 
 .onion-tools label{display:flex;align-items:center;gap:4px;white-space:nowrap}.onion-tools #onion-spacing{width:64px}.graph-tools>label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+
+.point-trash{position:absolute;z-index:5;width:28px;height:28px;min-height:28px;padding:5px;color:var(--bad);background:var(--surface-2);box-shadow:0 2px 6px #0008}.point-trash .icon{pointer-events:none}
+
+/* Curve strokes must not intercept clicks on keyframes beneath them. */
+.curve-line,.handle-line,.graph-grid,.graph-tick{pointer-events:none}

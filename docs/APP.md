@@ -40,7 +40,7 @@ Live gimbal embeds the existing USB interface, which retains hold/release ramps,
 
 USB is supported by the loopback Python bridge. Wi-Fi station-mode firmware and authenticated bridge transport are implemented but not yet flashed or physically verified. Use the ESP32 chip for discovery and USB/Wi-Fi connection, with provisioning in Settings. See NETWORK.md. The server stays bound to loopback.
 
-There is currently no base transport, integrated two-motor firmware, hardware reference tracking, gimbal angle capture in this USB app, OLED support, or external capture button support. These are development milestones below, not hidden features.
+Measured-session tracking, raw gimbal capture and optional wheel/button firmware are prepared; see TELEMETRY.md for the exact gates and bench work still required. There is no integrated base motor execution, physical recall, calibrated camera orientation or OLED output.
 
 ## 🧩 Code map
 
@@ -309,3 +309,14 @@ Settings includes a telemetry demo with freeze, reboot and encoder-fault actions
 New module map: workspace-store.mjs handles draft backups/view state; tracking.mjs implements pure image matching and framing; cameraman.js mounts its simulation workspace; telemetry.mjs supplies diagnostic state classification/demo; connections.js mounts nearby connection menus; rig_network.py handles discovery/pairing/authenticated TCP; RigNetwork.h handles station Wi-Fi and authenticated command framing without changing BLE packet semantics.
 
 Validation for this batch: 60 Node model/renderer tests and 35 Python bridge, feedback, video and network tests pass. JavaScript syntax checks and Python compilation pass. ESP32 firmware compiles with the documented huge_app partition, using 1,703,667 bytes of application flash and 66,188 bytes of global RAM. A temporary Bonjour advertisement verified discovery parsing and was removed afterward. In-app browser checks covered sustained demo tracking, stale-video recovery, handle modes, keyboard Delete/Undo, persisted onion settings, empty discovery and session renewal after bridge restart. Authored test edits were undone. Desktop and 390×844 layouts were inspected and the viewport override reset. Evidence images are output/tier1-cameraman-desktop.png and output/tier1-cameraman-narrow.png. No ESP32 was attached; no firmware was flashed or physical motion requested. Phone tracking, real-stream reconnect, glass-to-glass latency and CPU measurements remain unverified.
+
+
+## Teaching and camera preparation, November 8
+
+`measurements.py` owns measured references, calibration, odometry and the private teaching library. `usb_web/teaching.js` exposes the bench simulator, hardware readiness, calibration and stationary capture through authenticated bridge APIs. Browser-authored poses cannot enter the hardware measurement stream. See [TELEMETRY.md](TELEMETRY.md).
+
+`camera-track.mjs` validates and samples optional `cameraTrack: {version: 1, keys: [...]}` in existing shots. Keys have independent `id`, `channel`, absolute `time`, `value` and outgoing `interpolation`. Up to 128 camera keys are allowed, with no duplicate channel/timestamp. Channels are zoom ratio, ISO, shutter seconds and white-balance kelvin. Zoom supports smooth, linear and step; the other settings step. Values before a channel's first cue remain unspecified. Current ranges are planning bounds, not discovered device capabilities.
+
+`camera-track-editor.js` adds a third collapsible Camera timeline with shared playhead, key selection and numeric editing, deletion and Undo. It is a prototype: no draggable Bézier handles yet. Camera keys participate in shot save/export, total duration and automatic whole-shot timing adjustments. Editing one camera key leaves base/gimbal timing untouched. Camera readouts preview planned values; they do not change the stream, physical camera or preview frustum. Scrubbing never records or writes settings.
+
+[BLACKMAGIC-CAMERA-AUTOMATION.md](BLACKMAGIC-CAMERA-AUTOMATION.md) records official REST API evidence and the next device checks. The pure camera write-readiness gate requires verified capabilities, fresh connection and timeline ownership, but no live API adapter is installed. Shitty Cameraman's fixed-size patch tracker cannot measure subject scale; automatic zoom needs a scale-aware tracker and a verified zoom adapter first.

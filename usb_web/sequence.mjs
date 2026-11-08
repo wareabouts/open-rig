@@ -1,3 +1,4 @@
+import {validateCameraTrack,cameraDuration,scaleCameraTime} from './camera-track.mjs';
 import {compileMotion,sampleMotion,validateRig,pivotPose} from './motion.mjs';
 import {channels,curveValue,validateCurves,rotateCurvePair,arrivals} from './curves.mjs';
 // Pure planning model. Coordinates are metres/degrees; this module never sends hardware commands.
@@ -6,6 +7,7 @@ export const origin=()=>({x:0,y:0,heading:0,pan:0,tilt:0,roll:0});
 export const blank=()=>({version:1,name:'Untitled shot',units:'ft',points:[]});
 export const distanceFactor=units=>units==='ft'?0.3048:1;
 export function validate(doc){
+  validateCameraTrack(doc?.cameraTrack);
   if(!doc||![1,2].includes(doc.version)||typeof doc.name!=='string'||doc.name.length>80||!['ft','m'].includes(doc.units)||!Array.isArray(doc.points)||doc.points.length>MAX_POINTS)throw Error('Use a version 1 or 2 shot file with at most 32 keys per track.');
   if(doc.version===1&&doc.gimbalPoints!==undefined)throw Error('Independent tracks require a version 2 shot.');
   validateRig(doc.rig);
@@ -32,7 +34,7 @@ export function relative(pose,kind,value){
   return p;
 }
 export const trackTotal=points=>points.reduce((n,p,i)=>n+(i?p.duration:0)+p.wait,0);
-export const total=doc=>Math.max(trackTotal(doc.points),trackTotal(doc.gimbalPoints||[]));
+export const total=doc=>Math.max(trackTotal(doc.points),trackTotal(doc.gimbalPoints||[]),cameraDuration(doc));
 export const aimPoints=doc=>doc.gimbalPoints||doc.points;
 export const trackDoc=(doc,track)=>({...doc,version:1,points:track==='gimbal'?aimPoints(doc):doc.points,gimbalPoints:undefined});
 export function independentTracks(doc){
@@ -66,7 +68,7 @@ export function removeTrackKey(doc,id){
 const ease=(t,kind)=>kind==='smooth'?t*t*(3-2*t):t;
 export function sampleRaw(doc,seconds){
  const base=sampleTrack(doc,seconds);
- if(!doc.gimbalPoints)return base;
+ if(!doc.gimbalPoints)return {...base,done:seconds>=total(doc)};
  const aim=sampleTrack({...doc,points:doc.gimbalPoints,rig:undefined},seconds);
  const pose={...base.pose};for(const k of ['pan','tilt','roll','tx','ty','tz'])pose[k]=aim.pose[k]||0;
  return {...base,pose,gimbalIndex:aim.index,phase:base.done?aim.phase:base.phase,done:seconds>=total(doc)};
@@ -110,7 +112,8 @@ export function fitTiming(doc){
   invalidateMotion(doc);const plan=motionPlan(doc);if(plan.requiredScale<=1.001)break;
   const factor=plan.requiredScale*1.03;
   if(!Number.isFinite(factor)||lists.some(list=>list.some((p,i)=>(i&&p.duration*factor>600)||p.wait*factor>600)))break;
-  lists.forEach(list=>list.forEach((p,i)=>{if(i)p.duration*=factor;p.wait*=factor;}));changed=true;
+  if(doc.cameraTrack&&!doc.originalCameraTiming)doc.originalCameraTiming=doc.cameraTrack.keys.map(k=>({id:k.id,time:k.time}));
+  scaleCameraTime(doc,factor);lists.forEach(list=>list.forEach((p,i)=>{if(i)p.duration*=factor;p.wait*=factor;}));changed=true;
  }
  invalidateMotion(doc);
  if(changed)doc.originalTiming??=before;

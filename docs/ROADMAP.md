@@ -106,5 +106,14 @@ Next development batch, in order:
 
 1. Attach ESP32, verify its flash capacity, upload the Wi-Fi build and provision the user's network. Test discovery, authentication, transport switching, controller loss and simultaneous BLE/video before relying on desk operation.
 2. Integrate the actual wheel encoders and drivers against the telemetry contract. Measure geometry, signs, effective travel and stop behavior using the bench checklist.
-3. Replace diagnostic simulated feedback with measured frames, keeping reference invalidation and stale/fault states explicit. Only then implement stationary teach/capture.
+3. Validate the prepared measured-frame and stationary-teaching implementation on the real sensors. Calibrate gimbal joints to camera orientation before converting taught records into executable poses.
 4. Measure camera glass-to-glass latency and receiver CPU with the Pixel recording and streaming. Exercise subject loss/reselection on real footage before choosing tracker/transport upgrades.
+
+
+## Prepared before assembly, November 8
+
+Tier 2 now includes optional wheel acquisition firmware, tested encoder unwrapping, raw gimbal feedback, host odometry, adjustable rig calibration and latched reference invalidation. Tier 3 has stationary capture, button-event deduplication/acknowledgment, a persistent pose library and a simulation bench for the entire capture workflow. Physical validation and recall are still open.
+
+Camera preparation can proceed independently: a third planning timeline stores zoom, ISO, shutter and white balance. Next camera work is scoped certificate trust and read-only Pixel capability discovery, followed by verified manual writes/readback. Then connect timeline playback through explicit ownership and arming. Automatic framing zoom follows a scale-aware tracker; current patch tracking does not provide subject size. Recording remains an explicit operation, never a side effect of scrubbing.
+
+The next hardware batch remains encoder wiring/calibration, stopping and fault tests, calibrated gimbal orientation, then a bounded two-pose recall. See TELEMETRY.md for evidence required before closing Tiers 2 or 3.

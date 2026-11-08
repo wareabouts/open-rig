@@ -4,6 +4,10 @@
 #include <atomic>
 #include "VelocityRamp.h"
 #include "RigNetwork.h"
+#include "Measurements.h"
+static RigMeasurements measurements;
+static uint32_t lastAngleQuery=0;
+static uint8_t angleQuery[]={0xaa,0x55,6,0,0,0x84,0x8a,0xff};
 static RigNetwork network;
 static uint32_t usbHeartbeat=0;
 
@@ -47,6 +51,7 @@ static void notify(BLERemoteCharacteristic *, uint8_t *data, size_t size, bool) 
       if(n==24 && rx[4]==0 && rx[5]==0x57) {
         mode.store(rx[20]); lastStatus.store(millis()); replies.fetch_add(1);
       }
+      if(n>=20 && rx[4]==0 && rx[5]==0x84)measurements.gimbal(rx+6);
       discard(n);
     }
   }
@@ -145,6 +150,8 @@ static void handle(const char *text, bool wireless=false) {
     }
     report(); return;
   }
+  unsigned long captureEvent=0;char result[12],tail;
+  if(sscanf(text,"TEACH_RESULT %lu %11s %c",&captureEvent,result,&tail)==2){if(!strcmp(result,"SAVED")||!strcmp(result,"REJECTED"))measurements.acknowledge(captureEvent,!strcmp(result,"SAVED"));return;}
   unsigned long id=0, sequence=0;
   int panValue=0, tiltValue=0, accelMs=0, decelMs=0, maxSpeed=0;
   char extra;
@@ -190,7 +197,7 @@ void setup() {
   for(uint8_t pin:{27,23}) { digitalWrite(pin,HIGH); pinMode(pin,OUTPUT); digitalWrite(pin,HIGH); }
   pinMode(25,OUTPUT); digitalWrite(25,LOW); pinMode(0,INPUT_PULLUP);
   Serial.begin(115200);
-  network.begin();
+  network.begin();measurements.begin();
   BLEDevice::init("Open Gimbal USB bridge");
   client=BLEDevice::createClient();
   report();
@@ -234,6 +241,8 @@ void loop() {
       submit(query,sizeof(query)); lastQuery=now;
     }
   }
+  if(!workerBusy.load() && phase.load()==READY && !stopsLeft && now-lastAngleQuery>=150){submit(angleQuery,sizeof(angleQuery));lastAngleQuery=now;}
+  if(measurements.poll()){String frame=measurements.frame(network.id,phase.load()==READY);Serial.println(frame);network.report(frame.c_str());}
   if(now-lastReport>=250) { report(); lastReport=now; }
   delay(2);
 }

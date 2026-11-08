@@ -96,3 +96,7 @@ body[data-workspace=cameraman] .planner{grid-template-rows:minmax(280px,1fr) min
 
 body[data-workspace=cameraman] .route{grid-template-rows:20px auto minmax(120px,1fr) 20px}body[data-workspace=cameraman] .route>.check,body[data-workspace=cameraman] .onion-tools,body[data-workspace=cameraman] #aim-edit-tools,body[data-workspace=cameraman] #view-poses{display:none}
 @media(max-width:760px){body[data-workspace=cameraman] .route{height:300px}body[data-workspace=cameraman] #cameraman{overflow:visible}.tracking-options input{max-width:100%}}
+
+#teaching-settings p{font-size:12px}#teach-raw{max-height:240px;overflow:auto;font-size:10px}.taught-pose{padding:8px 0;border-bottom:1px solid var(--border)}#teach-status{color:var(--warn)}#teach-result{color:var(--accent)}
+
+.camera-editor{flex:1;min-height:42px}.camera-editor.collapsed .camera-track-body{display:none}.camera-track-body{overflow:auto}.camera-track-body>p{font-size:10px;color:var(--text-muted);margin:4px 8px}#camera-plot{width:100%;height:130px;min-height:110px;display:block}#camera-track-readout{font-size:10px}#camera-key-form input{width:85px}

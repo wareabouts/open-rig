@@ -1,5 +1,6 @@
+import {mountCameraTrack} from './camera-track-editor.js';
 import {createWorkspaceStore} from './workspace-store.mjs';
-import {mountTelemetry} from './telemetry.mjs';
+import {mountTeaching} from './teaching.js';
 import {mountCameraman} from './cameraman.js';
 import {mountConnections} from './connections.js';
 import {mountCameraMonitor} from './camera-monitor.js';
@@ -14,10 +15,12 @@ import {icon} from './icons.js';
 import {mountFeedback} from './feedback.js';
 const $=id=>document.getElementById(id);
 const store=createWorkspaceStore(localStorage);let corruptDraft=false,cameraman=null;
+let cameraTrackView=null;
 let rigView=null,manualAim=null,onionSpacing=.5;
 let key='open-gimbal-shot-v1',docMode='plan',home=null,returning=null,routeView=null,graphView=null;
 let doc=blank(),pose=origin(),selected=null,referenced=false,playing=false,elapsed=0,workspace='plan',kind='forward',transport='usb',snapshot=null,token=null,keys=new Set(),aim={x:0,y:0},history=[],events=[],frames=[],lastFrame=0,pendingEditor=false,captureShot=null;
 const remotePreview={points:[],units:'ft'};
+const canPreview=()=>total(doc)>0&&(Math.max(doc.points.length,doc.gimbalPoints?.length||0)>=2||(doc.cameraTrack?.keys.length||0)>0);
 const clone=x=>structuredClone(x),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function decorate(root=document){root.querySelectorAll('[data-icon]').forEach(b=>{if(!b.querySelector('svg'))b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon));});}
 decorate();
@@ -53,7 +56,7 @@ function render(){
   const p=doc.points.find(p=>p.id===selected);$('point-editor').hidden=!p;
   document.querySelectorAll('.distance-unit').forEach(el=>el.textContent=doc.units);
   if(p&&!pendingEditor){$('point-x').value=Number((p.x/distanceFactor(doc.units)).toFixed(5));$('point-y').value=Number((p.y/distanceFactor(doc.units)).toFixed(5));$('point-heading').value=doc.rig.baseMode==='follow'&&p.motion!=='pivot'?Number(sample(doc,arrivals(doc)[doc.points.indexOf(p)]).pose.heading.toFixed(3)):p.heading;$('point-name').value=p.name;$('point-motion').value=p.motion||'path';$('duration').value=p.duration;$('wait').value=p.wait;$('pan').value=p.pan;$('tilt').value=p.tilt;$('roll').value=p.roll||0;$('smooth').checked=p.easing==='smooth';}
-  $('play').disabled=Math.max(doc.points.length,doc.gimbalPoints?.length||0)<2||playing;$('play').title=Math.max(doc.points.length,doc.gimbalPoints?.length||0)<2?'Save at least two points to rehearse.':'Runs a simulated shot; no hardware movement.';
+  $('play').disabled=!canPreview()||playing;$('play').title=!canPreview()?'Save two motion poses or a timed camera key to rehearse.':'Runs a simulated shot; no hardware movement.';
   $('pause').disabled=!playing;$('go-start').disabled=!doc.points.length;
   for(const id of ['capture','reference','example','import','relative-value','point-name','point-x','point-y','point-heading','duration','wait','pan','tilt','roll','smooth','update-base','update-aim','move-here','hold','duplicate','earlier','later','delete'])$(id).disabled=playing;
   $('relative-form').querySelector('button:not([type])').disabled=playing;
@@ -61,7 +64,7 @@ function render(){
   for(const id of ['pan','tilt','roll'])$(id).closest('label').hidden=true;$('update-aim').hidden=true;
   $('point-heading').disabled=playing||(doc.rig.baseMode==='follow'&&p?.motion!=='pivot');$('point-heading').title=doc.rig.baseMode==='follow'?'Derived from path; choose an axle turn or keyed rotation to edit.':'Set the keyed base heading.';
   $('reference-status').textContent=home?'Home set · +Y forward':referenced?'Scene origin':'Set Home to drive';
-  renderPose();renderPlayback();graphView?.render(elapsed);
+  renderPose();renderPlayback();graphView?.render(elapsed);cameraTrackView?.render();
 }
 function commitEditor(){
   const p=doc.points.find(p=>p.id===selected);if(!p||!pendingEditor)return true;
@@ -82,7 +85,7 @@ function renderPose(updateReadout=true){
 }
 function renderPlayback(){
   const length=total(doc);$('progress').max=Math.max(length,.1);$('progress').value=elapsed;
-  $('playback-status').textContent=Math.max(doc.points.length,doc.gimbalPoints?.length||0)<2?'Save at least two points to rehearse.':(playing?'Rehearsing':elapsed>=length?'Complete':elapsed?'Paused / stopped':'Ready to rehearse')+' · '+elapsed.toFixed(1)+' / '+length.toFixed(1)+' s · simulation only';
+  $('playback-status').textContent=!canPreview()?'Save two motion poses or a timed camera key to rehearse.':(playing?'Rehearsing':elapsed>=length?'Complete':elapsed?'Paused / stopped':'Ready to rehearse')+' · '+elapsed.toFixed(1)+' / '+length.toFixed(1)+' s · simulation only';
 }
 function stopPreview(message='Rehearsal stopped'){cameraman?.pause();playing=false;returning=null;keys.clear();aim={x:0,y:0};drawAim();render();receipt(message);}
 function drawAim(){$('aim-thumb').style.transform='translate('+aim.x*60+'px,'+aim.y*60+'px)';}
@@ -126,7 +129,7 @@ function deletePose(id){if(!id||(Array.isArray(id)&&!id.length)||!commitEditor()
 $('delete').onclick=()=>deletePose(selected);
 $('move-here').onclick=()=>{if(!commitEditor())return;const p=doc.points.find(p=>p.id===selected);if(p){pose=sample(doc,arrivals(doc)[doc.points.indexOf(p)]).pose;referenced=true;renderPose();receipt('Preview moved to '+p.name+' · no hardware movement');}};
 $('go-start').onclick=()=>{if(!commitEditor())return;stopPreview('Preview returned to start');elapsed=0;pose=sample(doc,0).pose;referenced=true;render();};
-$('play').onclick=()=>{if(!commitEditor()||Math.max(doc.points.length,doc.gimbalPoints?.length||0)<2)return;if(elapsed>=total(doc))elapsed=0;pose=sample(doc,elapsed).pose;referenced=true;playing=true;keys.clear();frames=[];captureShot=clone(doc);render();receipt('Rehearsal started · no hardware movement');};
+$('play').onclick=()=>{if(!commitEditor()||!canPreview())return;if(elapsed>=total(doc))elapsed=0;pose=sample(doc,elapsed).pose;referenced=true;playing=true;keys.clear();frames=[];captureShot=clone(doc);render();receipt('Rehearsal started · no hardware movement');};
 $('pause').onclick=()=>stopPreview('Rehearsal paused · press Rehearse to resume');
 $('sim-stop').onclick=()=>stopPreview();
 for(const id of ['base-speed','aim-speed'])$(id).oninput=()=>$(id+'-value').textContent=$(id).value+(id==='base-speed'?' m/s':'°/s');
@@ -151,7 +154,7 @@ let previous=performance.now();
 function tick(now){
  const dt=Math.min((now-previous)/1000,.1);previous=now;
  if(['plan','remote','sequence'].includes(workspace)){
-  if(playing){elapsed+=dt;let result=sample(doc,elapsed);pose=result.pose;if(result.done){if($('repeat').checked){elapsed=0;pose=sample(doc,0).pose;receipt('Preview loop restarted · simulated reset to A');}else{elapsed=total(doc);playing=false;render();receipt('Rehearsal complete · no hardware movement');}}graphView?.setTime(elapsed);}
+  if(playing){elapsed+=dt;let result=sample(doc,elapsed);pose=result.pose;if(result.done){if($('repeat').checked){elapsed=0;pose=sample(doc,0).pose;receipt('Preview loop restarted · simulated reset to A');}else{elapsed=total(doc);playing=false;render();receipt('Rehearsal complete · no hardware movement');}}graphView?.setTime(elapsed);cameraTrackView?.setTime(elapsed);}
   else if(returning){returning.t+=dt;const result=sample(returning.doc,returning.t);pose=result.pose;if(result.done){returning=null;receipt('Returned to origin · simulation only');}}
   else if(referenced&&workspace!=='sequence'&&$('live-panel').hidden){const old=pose,base=manualStep(old,Number(keys.has('w'))-Number(keys.has('s')),Number(keys.has('d'))-Number(keys.has('a')),dt,Number($('base-speed').value),doc.rig);pose=stepManual(pose,Number(keys.has('w'))-Number(keys.has('s')),Number(keys.has('d'))-Number(keys.has('a')),aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')),aim.y+Number(keys.has('arrowdown'))-Number(keys.has('arrowup')),dt,Number($('base-speed').value),Number($('aim-speed').value));Object.assign(pose,{x:base.x,y:base.y,heading:base.heading});if(doc.rig.aimMode==='world'){manualAim??=doc.rig.worldAim;manualAim+=(aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*Number($('aim-speed').value)*dt;pose.pan=manualAim-pose.heading;}else if(doc.rig.aimMode==='pov'){manualAim??=old.pan;manualAim+=(aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*Number($('aim-speed').value)*dt;const desired=pose.heading+manualAim,current=old.heading+old.pan,delta=((desired-current+540)%360)-180;pose.pan=current+delta*(1-Math.exp(-dt/(doc.rig.followTime||.6)))-pose.heading;}else if(doc.rig.aimMode==='target'&&pose.tx!==undefined){const dx=pose.tx-pose.x,dy=pose.ty-pose.y;pose.pan=Math.atan2(dx,dy)*180/Math.PI-pose.heading;pose.tilt=Math.atan2(pose.tz-1.1,Math.hypot(dx,dy))*180/Math.PI;}}
   renderPose(now-lastFrame>100);
@@ -227,7 +230,7 @@ const aimControls=document.createElement('div');aimControls.id='aim-controls';ai
 $('aim-mode').onchange=()=>{if(!commitEditor())return;const mode=$('aim-mode').value;change('Changed gimbal aim mode',()=>{const taught=arrivals(trackDoc(doc,'gimbal')).map(t=>sample(doc,t).pose);doc.rig.aimMode=mode;manualAim=null;if(mode==='world')doc.rig.worldAim=pose.heading+pose.pan;if(mode==='target'){const t=newPoint(pose);pose.tx=t.tx;pose.ty=t.ty;pose.tz=t.tz;}if(mode==='target')aimPoints(doc).forEach((p,i)=>{if(p.tx===undefined){const t=newPoint(taught[i]);p.tx=t.tx;p.ty=t.ty;p.tz=t.tz;}});});};
 $('world-direction').onchange=()=>change('Updated world aim',()=>{doc.rig.worldAim=Number($('world-direction').value);manualAim=null;});
 $('follow-time').onchange=()=>change('Updated smooth follow',()=>{const n=Number($('follow-time').value);if(n<.05||n>5)throw Error('Set follow smoothing between 0.05 and 5 seconds.');doc.rig.followTime=n;});
-$('restore-timing').onclick=()=>change('Restored original timing · automatic timing disabled',()=>{const previous=doc.originalTiming;if(!Array.isArray(previous))return;for(const p of [...doc.points,...(doc.gimbalPoints||[])]){const t=previous.find(t=>t.id===p.id);if(t){p.duration=t.duration;p.wait=t.wait;}}doc.rig.autoTiming=false;delete doc.originalTiming;});
+$('restore-timing').onclick=()=>change('Restored original timing · automatic timing disabled',()=>{const previous=doc.originalTiming;if(!Array.isArray(previous))return;for(const p of [...doc.points,...(doc.gimbalPoints||[])]){const t=previous.find(t=>t.id===p.id);if(t){p.duration=t.duration;p.wait=t.wait;}}doc.rig.autoTiming=false;if(doc.originalCameraTiming){for(const k of doc.cameraTrack?.keys||[]){const old=doc.originalCameraTiming.find(v=>v.id===k.id);if(old)k.time=old.time;}delete doc.originalCameraTiming;}delete doc.originalTiming;});
 $('fit-timing').onclick=()=>change('Fitted timing to configured limits',()=>{doc.rig.autoTiming=true;});
 $('aim-edit-axis').onchange=()=>routeView.aimAxis($('aim-edit-axis').value);
 $('view-onion').onclick=()=>{const enabled=$('view-onion').getAttribute('aria-pressed')!=='true';$('view-onion').setAttribute('aria-pressed',String(enabled));$('view-onion').classList.toggle('active',enabled);routeView.onion(enabled,Number($('onion-before').value),Number($('onion-after').value),Number($('onion-spacing').value)*distanceFactor(doc.units));};
@@ -245,7 +248,8 @@ try {
 }catch{receipt('Some saved editor or capture data could not be restored. The shot itself is still available.',true);}
 setInterval(()=>{if(playing&&captureShot)try{localStorage.setItem('open-gimbal-capture',JSON.stringify({version:1,kind:'simulation',shot:captureShot,frames}));}catch{}},1000);
 mountCameraMonitor();
-mountTelemetry({getPose:()=>pose});
+mountTeaching({api,openSettings});
+cameraTrackView=mountCameraTrack($('graph-editor'),{getDoc:()=>doc,getTime:()=>elapsed,change:(message,fn)=>{if(commitEditor())return change(message,fn);},isPlaying:()=>playing,scrub:t=>{if(!commitEditor())return;elapsed=t;pose=sample(doc,t).pose;render();}});cameraTrackView.render();
 mountConnections({api,openSettings,openLive:()=>showWorkspace('live'),getSnapshot:()=>snapshot});
 cameraman=mountCameraman({getPose:()=>pose,getRig:()=>doc.rig,onPose:p=>{pose=p;renderPose();}});
 const recovery=document.createElement('section');recovery.innerHTML='<div class="panel-label">Draft recovery</div><div class="tools"><button id="recover-shot" title="Restore the previous saved revision; preserve the current raw data separately">Recover previous save</button><button id="export-raw" title="Download the original stored draft, including invalid data">Export stored draft</button><button id="legacy-route" title="Open the preserved Sequenced Route draft without replacing Posed Path">Open saved route</button></div>';$('pose-library').append(recovery);

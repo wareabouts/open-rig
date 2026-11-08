@@ -7,7 +7,7 @@ function run(){
  const source=readFileSync(new URL('../usb_web/studio.js',import.meta.url),'utf8');
  const tick=source.slice(source.indexOf('function tick(now)'),source.indexOf('\n}requestAnimationFrame(tick);')+2);
  const counts={preview:0,graphRebuild:0,playhead:0};
- const context={previous:0,workspace:'plan',playing:true,elapsed:0,doc:{},pose:{},referenced:true,lastFrame:0,frames:[],returning:null,
+ const context={cameraTrackView:null,previous:0,workspace:'plan',playing:true,elapsed:0,doc:{},pose:{},referenced:true,lastFrame:0,frames:[],returning:null,
  sample:()=>({pose:{x:0},done:false}),total:()=>100,renderPose:()=>counts.preview++,renderPlayback:()=>{},render:()=>{},receipt:()=>{},
  graphView:{render:()=>counts.graphRebuild++,setTime:()=>counts.playhead++},requestAnimationFrame:()=>{},clone:structuredClone};
  vm.createContext(context);vm.runInContext(tick,context);for(let i=1;i<=60;i++)context.tick(i*1000/60);return counts;

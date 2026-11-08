@@ -1,18 +1,30 @@
-# Tier 2 telemetry and bench gate
+# Tier 2 measurements and Tier 3 teaching preparation
 
-Status: contract preparation, not implemented wheel firmware. Settings includes a clearly marked telemetry demo that exercises fresh, stale, reboot and encoder-fault states. The demo's wheel counts are synthetic examples, not odometry or encoder observations.
+Implemented in software; not yet validated on the assembled rig. Open Poses → Teach / measurements, or Settings → Measurements. Simulation bench and Connected rig have separate sessions, references and calibration. Neither session enables recall or base motor output.
 
-## Proposed integrated frame
+## Try the teaching workflow
 
-Schema 1 supplies `source` as `hardware` or `simulation`, a per-boot `bootId`, monotonic `uptimeMs`, wheel counters, raw gimbal readings, physical-reference validity and faults. The desktop bridge stamps `receivedAt` from its monotonic clock on reception. Device and browser clocks must not be subtracted from each other. The browser adapter translates arrival age into its own monotonic clock. Current USB protocol 3 status is not this measured-pose frame.
+Start the simulation bench, hold still for about one second, establish a reference, then teach a named pose. Roll or turn, hold still and capture another pose. Freeze feedback, reboot or inject an encoder fault to exercise recovery. Fresh feedback does not silently restore a lost reference. End the demo when finished.
 
-- Wheel data: signed, unwrapped integer left/right counts; counts per revolution; sample time; encoder health. Counters do not reset when the planner changes its scene origin.
-- Gimbal data: raw values with units and per-channel sample ages. Preserve mechanical joint readings separately from any calibrated camera orientation. `null` means unavailable, never zero.
-- Physical reference: validity, reference ID and invalidation reason. A new boot, stale measurements, slip/lift declaration or encoder fault disables teaching until a new reference is established.
-- Estimated pose: source readings, calibration ID and estimation time. Keep this separate from planned and commanded poses. Do not put the browser's simulated pose into a hardware frame.
-- Frames older than 1.5 seconds are stale in the diagnostic prototype. Final motion deadlines need measured stopping evidence, not this UI threshold.
+Hardware teaching requires fresh wheel and gimbal readings, a measured calibration tied to the connected rig, a valid reference and a stationary sample window. The saved pose contains raw measurements, calibration and reference IDs, and estimated base position. Camera orientation remains unavailable until joint-to-camera calibration is established. Scene Set Home is separate from this physical reference.
 
-The existing firmware reports status, raw joystick outputs, uptime and Wi-Fi state. It does not yet report wheel feedback or calibrated joint orientation. The browser diagnostic demo does not enable teaching or motion when it says ready.
+The library lives in private `.measurements/library.json`, with atomic replacement and a previous-save backup. It survives restart; references do not. Export and recovery controls preserve the original file when storage is damaged. Simulated captures remain explicitly labeled simulation.
+
+## Integrated frame and host authority
+
+Firmware emits JSON with `telemetry: 1`, `rigId`, per-boot `bootId`, monotonic `sequence` and `uptimeMs`, `wheels.left/right`, and `gimbal`. Each wheel contains signed unwrapped `count`, continuity `epoch`, `valid`, `ageMs`, and optional 12-bit `raw`. Gimbal contains `valid`, `ageMs`, and signed raw `encoderTenths` / `gyroTenths` arrays in tilt, roll, pan order. These are mechanical feedback, not calibrated world camera angles.
+
+The bridge assigns source and reception time; the device cannot claim a browser simulation is hardware. `measurements.py` validates frames, integrates differential-drive odometry around the axle and applies the measured camera offset. Clock domains are never subtracted. Receipt gaps over 500 ms, sensor age plus receipt age over 250 ms, reboots, continuity changes, reordered samples, implausible counts and sensor faults invalidate the reference. Lift/slip has an explicit invalidation control. These teaching thresholds are not proven motor stopping deadlines.
+
+Calibration includes independent signed metres/count, track width, axle-to-camera offset and a maximum wheel speed used to reject implausible counts. Nominal 80 mm wheel dimensions are estimates until measured under load. The travel calculator derives scales from a measured forward run and both signed count deltas. Geometry remains editable for different tripod leg extensions.
+
+## Firmware preparation
+
+`Measurements.h` polls existing raw gimbal feedback and reports unavailable wheels by default. Build with `-DRIG_WHEEL_TELEMETRY=1` only after checking the actual harness: AS5600 left uses SDA21/SCL22, right SDA32/SCL33, separate I²C buses at 50 kHz. Magnet health and continuity are checked. `EncoderCounter.h` unwraps 12-bit readings; a gap over 200 ms resets continuity. Speed/calibration must prevent half a revolution between samples, or unwrapping becomes ambiguous.
+
+An optional `RIG_CAPTURE_PIN` enables a debounced external button after the pin assignment is reviewed. BOOT remains Stop. `captureEvent` is deduplicated by the bridge, which saves only through the same stationary gate and acknowledges `TEACH_RESULT <event> SAVED|REJECTED`. Reconnecting does not replay an old button press. The result is included in telemetry for future status display. OLED output is not implemented.
+
+Both default and encoder-enabled builds use the existing 3 MB application partition. Compilation and host tests are preparation, not evidence of working sensor wiring. No firmware was flashed in this batch. Base drivers and physical recall remain disabled.
 
 ## Bench sequence
 

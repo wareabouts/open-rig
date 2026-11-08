@@ -12,6 +12,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from measurements import MeasurementService
 from rig_network import RigSocket, discover, provision
 from feedback_store import read_notes, save_note
 from video_receiver import VideoReceiver, local_addresses
@@ -31,6 +32,7 @@ def usb_ports():
 class Bridge:
     def __init__(self):
         self.lock = threading.RLock()
+        self.measurements = MeasurementService(ROOT / ".measurements" / "library.json")
         self.transport = "usb"
         self.port = None
         self.port_path = ""
@@ -75,6 +77,7 @@ class Bridge:
             raise ValueError("Rig communication failed. Open the ESP32 chip and reconnect the selected transport.") from exc
 
     def _lost(self, detail):
+        self.measurements.disconnect()
         if self.hold:
             self.closed_holds.append(self.hold['gesture'])
             self.hold = None
@@ -149,6 +152,18 @@ class Bridge:
                 while b"\n" in pending:
                     line, pending = pending.split(b"\n", 1)
                     # Boot ROM output can precede the first JSON record.
+                    telemetry_start = line.find(b'{"telemetry":')
+                    if telemetry_start >= 0:
+                        with self.lock:
+                            if self.port is not port:return
+                            try:
+                                frame=json.loads(line[telemetry_start:])
+                                ack=self.measurements.ingest(frame)
+                                if ack:self._write('TEACH_RESULT '+str(ack['event'])+(' SAVED' if ack['saved'] else 'REJECTED'))
+                                self.record({'telemetry':frame})
+                            except (ValueError,TypeError,KeyError):
+                                self.measurements.sessions['hardware'].invalidate('Invalid telemetry. Check firmware and reconnect.')
+                        continue
                     start = line.find(b'{"protocol":')
                     if start < 0:
                         continue
@@ -274,6 +289,8 @@ class Bridge:
     def _watchdog(self):
         lease_active = False
         while not self.stop_event.wait(0.2):
+            with self.measurements.lock:
+                self.measurements.update_demo()
             with self.lock:
                 if self.usb != "connected":
                     lease_active = False
@@ -296,6 +313,7 @@ class Bridge:
                     pass
 
     def disconnect(self):
+        self.measurements.disconnect()
         with self.lock:
             self.end_hold()
             if self.port:
@@ -356,6 +374,13 @@ def make_handler(bridge, token, port_number, video=None):
                     frame, number, age_ms = video.preview_frame()
                     return self.respond(200 if frame else 204, frame, "image/jpeg", {"X-Frame-Number":number,"X-Frame-Age-Ms":age_ms})
                 return self.respond(404, {"error": "Unknown video request."})
+            if path == "/api/measurements/raw-library":
+                if self.headers.get("X-Session-Token") != token:return self.respond(403,{"error":"Renew the session and retry."})
+                file=bridge.measurements.path
+                return self.respond(200,{"raw":file.read_text() if file and file.exists() else "{}"})
+            if path == "/api/measurements":
+                if self.headers.get("X-Session-Token") != token:return self.respond(403,{"error":"Renew the session and retry."})
+                return self.respond(200,bridge.measurements.snapshot())
             if path == "/api/rigs":
                 if self.headers.get("X-Session-Token") != token:
                     return self.respond(403, {"error":"Renew the connection session and retry."})
@@ -369,7 +394,7 @@ def make_handler(bridge, token, port_number, video=None):
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                       "/style.css": ("style.css", "text/css; charset=utf-8")}
-            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js"):
+            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js", "teaching.js", "camera-track.mjs", "camera-track-editor.js"):
                 assets["/" + name] = (name, "text/javascript; charset=utf-8")
             for name in ("studio.css", "tokens.css"):
                 assets["/" + name] = (name, "text/css; charset=utf-8")
@@ -404,6 +429,8 @@ def make_handler(bridge, token, port_number, video=None):
                     raise ValueError("Unknown video action.")
                 if self.path == "/api/feedback":
                     save_note(payload)
+                elif self.path == "/api/measurements":
+                    return self.respond(200,bridge.measurements.action(payload))
                 elif self.path == "/api/provision_wifi":
                     return self.respond(200, provision(bridge,payload.get("ssid"),payload.get("password")))
                 elif self.path == "/api/connect_wifi":

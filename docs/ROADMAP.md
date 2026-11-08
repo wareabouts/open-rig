@@ -6,7 +6,7 @@ Updated 2026-11-07. This is the priority and dependency map, not a schedule or a
 
 Available: simulated base/aim control; separate Posed Path and Sequenced Route drafts; Bézier graph/path editing; aim targets; sampled kinematics and automatic timing; editable rig geometry; Set Home reanchoring; Onion Skin; camera mini-preview; local feedback and diagnostics. Live USB gimbal control is separate from simulation. Pixel SRT video has been tested end to end. Base motion, physical teaching and sequence execution are not integrated.
 
-Recent planning work includes distance-spaced blue/red onion skins, multi-channel selection and grouped retiming, editable spatial aim curves, vertex easing menus, right-drag panning, and selected-pose deletion with Undo. These are Tier 1 improvements; they do not advance the physical execution gates.
+Recent planning work includes distance-spaced blue/red onion skins, multi-channel selection and grouped retiming, editable spatial aim curves, vertex easing menus, right-drag panning, selected-key deletion with Undo, independent stacked base/gimbal timelines, aim translation gizmos and a fading ground grid. These are Tier 1 improvements; they do not advance the physical execution gates.
 
 Current status: Tier 1 is active. Tier 2 has component experiments but still needs integrated measurement and stopping tests. Tiers 3 and 4 are not implemented. Tier 5 has working Pixel video and USB gimbal control as partial groundwork; ESP32 Wi-Fi and camera API control remain future work. Tier 6 remains planned.
 
@@ -15,6 +15,7 @@ Current status: Tier 1 is active. Tier 2 has component experiments but still nee
 **Can proceed now, without assembled motors.**
 
 - Combine pose capture and relative-step entry in one sequence workspace. Preserve both existing drafts during migration; decide whether relative instructions remain symbolic after earlier edits.
+- Add a constrained base-compensation planner for unreachable gimbal targets, distinguishing changes to travel direction, axle pivots and path edits. Timing adjustment alone cannot solve joint range violations.
 - Extend the existing multiselect/channel overlays with linked/aligned handles and further Blender-style shortcuts. Add these incrementally rather than promise Blender parity.
 - Persist useful view preferences, keep selected poses easy to find, and test complete capture/edit/preview/undo flows at narrow and desktop sizes.
 - Improve camera reconnection and setup recovery; measure stream latency and CPU cost before selecting a higher-frame-rate or WebRTC path.

@@ -15,6 +15,6 @@ export function mountRigControls({getDoc,change,getPlan,select,receipt,beforeOpe
  section.querySelector('#auto-timing').checked=r.autoTiming!==false;
  const status=document.getElementById('motion-status'),issues=plan?.issues||[];status.textContent=issues.length?issues.length+' motion issues · review':d.points.length>1?'Model checked · '+(plan?.direction||'forward'):'Motion setup · estimated';status.classList.toggle('warning',!!issues.length);
  const list=section.querySelector('#motion-issues');list.replaceChildren();if(!issues.length){const p=document.createElement('p');p.className='muted';p.textContent='No violations found in the sampled model. Hardware accuracy and obstacle clearance are not validated.';list.append(p);}
- for(const issue of issues){const row=document.createElement('div');row.className='motion-issue';const b=document.createElement('button');b.textContent=(d.points[issue.index]?.name||'Start')+': '+issue.message;b.onclick=()=>{select(d.points[issue.index]?.id);receipt(issue.fix,true);};const p=document.createElement('p');p.textContent=issue.fix;row.append(b,p);list.append(row);}
+ for(const issue of issues){const points=issue.track==='gimbal'?(d.gimbalPoints||d.points):d.points;const row=document.createElement('div');row.className='motion-issue';const b=document.createElement('button');b.textContent=(points[issue.index]?.name||'Start')+': '+issue.message;b.onclick=()=>{select(points[issue.index]?.id);receipt(issue.fix,true);};const p=document.createElement('p');p.textContent=issue.fix;row.append(b,p);list.append(row);}
  }};
 }

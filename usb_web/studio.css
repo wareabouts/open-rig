@@ -46,3 +46,24 @@ body[data-workspace=remote] .onion-tools{display:none}
 
 /* Curve strokes must not intercept clicks on keyframes beneath them. */
 .curve-line,.handle-line,.graph-grid,.graph-tick{pointer-events:none}
+/* Two independent tracks share the shot clock and scroll within the graph area. */
+#graph-editor{overflow:auto;min-height:0;gap:8px}
+.track-editor{display:flex;flex-direction:column;flex:none;min-height:260px;padding:5px 0}
+.track-editor+.track-editor{border-top:1px solid var(--border-strong)}
+.track-editor .graph-wrap{height:140px;min-height:140px;flex:none}
+.track-editor .key-fields{align-items:center}
+.track-editor [data-local-id=key-label]{font-size:11px;min-width:90px}
+.track-editor .key-fields .muted{display:none}
+.track-editor .channel-group[hidden]{display:none}
+.track-editor [data-local-id=key-value-label]{font-size:10px}
+.track-editor [data-local-id=key-time],.track-editor [data-local-id=key-value]{padding:3px}
+@media(max-width:760px){#graph-editor{height:auto;min-height:570px;overflow:visible}.track-editor{min-height:280px}}
+.planner{grid-template-rows:minmax(280px,var(--preview-height,45%)) 8px minmax(420px,1fr);overflow:auto}
+.track-editor{min-height:200px;padding:3px 0}
+.track-editor .graph-wrap{height:110px;min-height:110px}
+.track-editor .key-fields{flex-wrap:nowrap;overflow-x:auto;padding-top:3px}
+.track-editor .key-fields label{flex:none}
+.track-editor .key-fields button{white-space:nowrap}
+
+.track-editor #aim-description{flex-basis:auto;flex:1;min-width:200px}
+.track-editor #aim-controls{align-items:center}

@@ -25,7 +25,7 @@ export function compileMotion(doc,rawSample,duration){
  const raw=Array.from({length:n+1},(_,i)=>{const s=rawSample(doc,Math.min(duration,i*dt));return {t:i*dt,...s,pose:{...s.pose}};});
  function candidate(reverse){
   const frames=structuredClone(raw),issues=[],seen=new Set();
-  const issue=(index,code,message,fix)=>{const id=index+':'+code;if(!seen.has(id)){seen.add(id);issues.push({index,code,message,fix});}};
+  const issue=(index,code,message,fix,gimbalIndex)=>{const track=doc.gimbalPoints&&gimbalIndex!==undefined?'gimbal':'base';if(track==='gimbal')index=gimbalIndex;const id=track+index+':'+code;if(!seen.has(id)){seen.add(id);issues.push({index,track,code,message,fix});}};
   // Integrate heading using Cdot·l + offset * headingDot = 0.
   // The camera lies behind the axle: forward paths are stable when solved backward,
   // reverse paths when solved forward. RK4 integrates the geometric constraint.
@@ -52,7 +52,7 @@ export function compileMotion(doc,rawSample,duration){
     let world=r.worldAim;
     if(r.aimMode==='target'){
      const dx=(p.tx??p.x)-p.x,dy=(p.ty??p.y+2)-p.y,dz=(p.tz??1.1)-1.1;
-     if(Math.hypot(dx,dy,dz)<.001)issue(frame.index,'target','Aim target coincides with the camera.','Move the target away from the camera.');
+     if(Math.hypot(dx,dy,dz)<.001)issue(frame.index,'target','Aim target coincides with the camera.','Move the target away from the camera.',frame.gimbalIndex);
      world=Math.atan2(dx,dy)*deg;p.tilt=Math.atan2(dz,Math.hypot(dx,dy))*deg;
     }
     if(r.aimMode==='pov'){const desired=p.heading+p.pan;followYaw=followYaw===undefined?desired:followYaw+wrap(desired-followYaw)*(1-Math.exp(-dt/(r.followTime||.6)));world=followYaw;}
@@ -61,7 +61,7 @@ export function compileMotion(doc,rawSample,duration){
     if(equivalents.length)desired=equivalents.sort((a,b)=>Math.abs(a-(previousPan??0))-Math.abs(b-(previousPan??0)))[0];
     p.pan=desired;previousPan=desired;
    }
-   for(const axis of ['pan','tilt','roll'])if((p[axis]||0)<r[axis+'Min']-.001||(p[axis]||0)>r[axis+'Max']+.001)issue(frame.index,axis,`${axis} exceeds the configured range.`,axis==='pan'?'Change world aim, try the other travel direction, or edit the path.':'Reduce the '+axis+' curve or change its planning limits after calibration.');
+   for(const axis of ['pan','tilt','roll'])if((p[axis]||0)<r[axis+'Min']-.001||(p[axis]||0)>r[axis+'Max']+.001)issue(frame.index,axis,`${axis} exceeds the configured range.`,axis==='pan'?'Change world aim, try the other travel direction, or edit the path.':'Reduce the '+axis+' curve or change its planning limits after calibration.',frame.gimbalIndex);
    if(!i)return;const prev=frames[i-1].pose,h=(p.heading-prev.heading)*rad/dt,angle=(p.heading+prev.heading)*.5*rad;
    const vx=(p.x-prev.x)/dt,vy=(p.y-prev.y)/dt,v=vx*Math.sin(angle)+vy*Math.cos(angle),lateral=vx*Math.cos(angle)-vy*Math.sin(angle)+r.offset*h;
    frame.left=v+r.track*h/2;frame.right=v-r.track*h/2;frame.lateral=lateral;
@@ -72,7 +72,7 @@ export function compileMotion(doc,rawSample,duration){
    if(Math.abs(h)*deg>r.maxYawRate)issue(frame.index,'yaw','Base turn rate exceeds its planning limit.','Lengthen this transition or soften its curve.');
    if(Math.max(Math.abs(frame.left),Math.abs(frame.right))>r.maxWheelSpeed)issue(frame.index,'wheel','Wheel speed exceeds its planning limit.','Lengthen the transition or reduce its distance.');
    if(i>1&&Math.max(Math.abs(frame.left-frames[i-1].left),Math.abs(frame.right-frames[i-1].right))/dt>r.maxWheelAccel)issue(frame.index,'accel','Wheel acceleration exceeds its planning limit.','Lengthen the transition or use smooth handles.');
-   if(['pan','tilt','roll'].some(k=>Math.abs((p[k]||0)-(prev[k]||0))/dt>r.maxAimRate))issue(frame.index,'aimRate','Gimbal rate exceeds its planning limit.','Lengthen the transition, change world aim or reduce the aim change.');
+   if(['pan','tilt','roll'].some(k=>Math.abs((p[k]||0)-(prev[k]||0))/dt>r.maxAimRate))issue(frame.index,'aimRate','Gimbal rate exceeds its planning limit.','Lengthen the transition, change world aim or reduce the aim change.',frame.gimbalIndex);
   });
   return {frames,issues,requiredScale,direction:reverse?'reverse':'forward',duration,dt};
  }

@@ -1,9 +1,9 @@
 import {controls,arrivals,distanceSamples} from './curves.mjs';
-import {sample,total,distanceFactor,motionPlan} from './sequence.mjs';
+import {sample,total,distanceFactor,motionPlan,aimPoints} from './sequence.mjs';
 // Orthographic 3D renderer. Dimensions in metres; only wheel diameter is calibrated.
 export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview=()=>{},cancel=()=>{},contextMenu=()=>{},selectionPosition=()=>{}}){
  const ctx=canvas.getContext('2d');let yaw=-.55,pitch=.85,zoom=1,pan=[0,0],last=null,drag=null,hits=[];
- let cachedDoc=null,cachedPath=[],cachedAim=[],distancePath=[],badPath=[],renderKey=null,geometry=null,draft=null,handleHits=[];let following=false,onion=false,onionBefore=1,onionAfter=1,onionSpacing=.5,targetHits=[],aimAxis='xy',selectionKind='base';
+ let cachedDoc=null,cachedPath=[],cachedAim=[],distancePath=[],badPath=[],renderKey=null,geometry=null,draft=null,handleHits=[];let following=false,onion=false,onionBefore=1,onionAfter=1,onionSpacing=.5,targetHits=[],aimAxis='xy',selectionKind='base',gizmoHits=[];
  const colors={grid:'#303641',text:'#aeb9c8',path:'#73c8c1',rig:'#c3cbd6',wheel:'#555d6e',home:'#e8edf4'};
  function draw(doc,pose,selected,home,time=0){
   last=[doc,pose,selected,home,time];const r=canvas.getBoundingClientRect(),w=r.width,h=r.height,dpr=devicePixelRatio||1;
@@ -13,11 +13,11 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   renderKey=nextKey;
   if(cachedDoc!==doc){
    cachedDoc=doc;cachedPath=[];cachedAim=[];distancePath=[];badPath=[];
-   const bad=new Set((motionPlan(doc)?.issues||[]).map(issue=>issue.index));
+   const bad=new Set((motionPlan(doc)?.issues||[]).filter(issue=>issue.track!=='gimbal').map(issue=>issue.index));
    // Sample every segment, so a long hold cannot consume all spatial resolution.
    const times=arrivals(doc),sampleTimes=new Set([0,total(doc)]);
-   doc.points.forEach((p,i)=>{sampleTimes.add(times[i]);sampleTimes.add(times[i]+p.wait);if(i)for(let j=1;j<64;j++)sampleTimes.add(times[i-1]+doc.points[i-1].wait+p.duration*j/64);});
-   if(doc.points.length)for(const t of [...sampleTimes].sort((a,b)=>a-b)){
+   for(const points of [doc.points,...(doc.gimbalPoints?[doc.gimbalPoints]:[])]){const times=arrivals({points});points.forEach((p,i)=>{sampleTimes.add(times[i]);sampleTimes.add(times[i]+p.wait);if(i)for(let j=1;j<64;j++)sampleTimes.add(times[i-1]+points[i-1].wait+p.duration*j/64);});}
+   if(doc.points.length||doc.gimbalPoints?.length)for(const t of [...sampleTimes].sort((a,b)=>a-b)){
     const s=sample(doc,t),p=s.pose,next=[p.x,p.y,.015],previous=cachedPath.at(-1);
     if(bad.has(s.index)&&previous)badPath.push([previous,next]);
     distancePath.push({t,distance:(distancePath.at(-1)?.distance||0)+(previous?Math.hypot(next[0]-previous[0],next[1]-previous[1]):0)});
@@ -25,7 +25,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
    }
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(!w||!h)return;
-  const pts=[...doc.points,...(doc.rig?.aimMode==='target'?doc.points.filter(p=>Number.isFinite(p.tx)).map(p=>({x:p.tx,y:p.ty})):[]),pose,home||{x:0,y:0}],range=following?2.6:Math.max(2,...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y))))+.6;
+  const pts=[...doc.points,...(doc.rig?.aimMode==='target'?aimPoints(doc).filter(p=>Number.isFinite(p.tx)).map(p=>({x:p.tx,y:p.ty})):[]),pose,home||{x:0,y:0}],range=following?2.6:Math.max(2,...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y))))+.6;
   const scale=drag?.edit?drag.geometry.scale:Math.min(w/(range*2.6),h/(range*1.6+1.5))*zoom;
   geometry={scale,yaw,pitch};
   const project=([x,y,z=0])=>{if(following){x-=pose.x;y-=pose.y;}let a=x*Math.cos(yaw)-y*Math.sin(yaw),b=x*Math.sin(yaw)+y*Math.cos(yaw);return [w/2+a*scale+pan[0],h*.67-b*Math.sin(pitch)*scale-z*Math.cos(pitch)*scale+pan[1]];};
@@ -33,8 +33,22 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   function line(points,color,width=1,fill){if(ghostColor){color=ghostColor;if(fill)fill=ghostColor;}ctx.beginPath();points.forEach((p,i)=>{const [x,y]=project(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.strokeStyle=color;ctx.lineWidth=width;if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}ctx.stroke();}
   function label(p,text,color=colors.text){const [x,y]=project(p);ctx.fillStyle=color;ctx.fillText(text,x+5,y-5);}
   ctx.font='11px Gabarito, sans-serif';
-  const unit=distanceFactor(doc.units),step=unit*Math.max(1,Math.ceil(range/(unit*10))),n=Math.ceil(range/step);
-  const gx=following?Math.round(pose.x/step)*step:0,gy=following?Math.round(pose.y/step)*step:0;for(let i=-n;i<=n;i++){line([[gx+i*step,gy-n*step,0],[gx+i*step,gy+n*step,0]],colors.grid);line([[gx-n*step,gy+i*step,0],[gx+n*step,gy+i*step,0]],colors.grid);if(i%2===0)label([gx+i*step,gy-n*step,0],((gx+i*step)/unit).toFixed(0));}
+  const unit=distanceFactor(doc.units),pathExtent=Math.max(2,...cachedPath.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1])))),step=unit*Math.max(1,Math.ceil(pathExtent/(unit*10)));
+  // Fade only the ground layer. The mask is a world-space circle, projected
+  // with the floor, so navigation does not turn it into a screen-space vignette.
+  const ground=[...cachedPath,[pose.x,pose.y,0]],xs=ground.map(p=>p[0]),ys=ground.map(p=>p[1]);
+  const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+  const radius=Math.max(2,...ground.map(p=>Math.hypot(p[0]-cx,p[1]-cy)))+2;
+  const gridStep=step*Math.max(1,Math.ceil(radius/step/45));
+  const loX=Math.floor((cx-radius)/gridStep)*gridStep,hiX=cx+radius,loY=Math.floor((cy-radius)/gridStep)*gridStep,hiY=cy+radius;
+  for(let x=loX;x<=hiX;x+=gridStep)line([[x,loY,0],[x,hiY,0]],colors.grid);
+  for(let y=loY;y<=hiY;y+=gridStep)line([[loX,y,0],[hiX,y,0]],colors.grid);
+  const center=project([cx,cy,0]),ex=project([cx+1,cy,0]),ey=project([cx,cy+1,0]);
+  ctx.save();ctx.globalCompositeOperation='destination-in';
+  ctx.transform(ex[0]-center[0],ex[1]-center[1],ey[0]-center[0],ey[1]-center[1],center[0],center[1]);
+  const fog=ctx.createRadialGradient(0,0,0,0,0,radius);
+  if(fog){fog.addColorStop(0,'#000');fog.addColorStop(.55,'#000');fog.addColorStop(.8,'rgba(0,0,0,.55)');fog.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=fog;ctx.fillRect(-radius*3,-radius*3,radius*6,radius*6);}
+  ctx.restore();
   line([[0,0,0],[unit,0,0]],'#d67d7d',2);label([unit,0,0],'X');line([[0,0,0],[0,unit,0]],'#8fb995',2);label([0,unit,0],'Y · forward');
   if(cachedPath.length)line(cachedPath,colors.path,2);for(const segment of badPath)line(segment,'#e5b16b',2);
   if(cachedAim.length)line(cachedAim,'#d296ed',1.5);
@@ -51,15 +65,16 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   }
   targetHits=[];
   if(doc.rig?.aimMode==='target'){
-   for(const p of doc.points){
+   const aimList=aimPoints(doc),aimIndex=aimList.findIndex(p=>p.id===selected);
+   for(const p of aimList){
     if(![p.tx,p.ty,p.tz].every(Number.isFinite))continue;
     const target=[p.tx,p.ty,p.tz],[x,y]=project(target);targetHits.push({x,y,id:p.id});
     sphere(p);label(target,'Aim '+p.name,'#d296ed');
-    if(p.id===selected){ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();line([[p.x,p.y,1.1],target],colors.text);}
+    if(p.id===selected){ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();const at=sample(doc,arrivals({points:aimList})[aimList.indexOf(p)]).pose;line([[at.x,at.y,1.1],target],colors.text);}
    }
-   for(const [index,side] of [[selectedIndex,2],[selectedIndex+1,0]]){
-    if(selectedIndex<0||index<1||index>=doc.points.length)continue;
-    const a=doc.points[index-1],b=doc.points[index],anchor=side===0?a:b;
+   for(const [index,side] of [[aimIndex,2],[aimIndex+1,0]]){
+    if(aimIndex<0||index<1||index>=aimList.length)continue;
+    const a=aimList[index-1],b=aimList[index],anchor=side===0?a:b;
     if(b.curveMix?.tx||b.curveMix?.ty){label([anchor.tx,anchor.ty,anchor.tz+.15],'Compound aim curve: choose a graph preset to edit handles','#d296ed');continue;}
     const world=['tx','ty','tz'].map(k=>anchor[k]+controls(a,b,k)[side+1]);
     if(!world.every(Number.isFinite))continue;
@@ -102,22 +117,37 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
    }
   }
   rig(pose);
-  const chosen=doc.points.find(p=>p.id===selected),anchor=chosen?(selectionKind==='aim'&&doc.rig?.aimMode==='target'?[chosen.tx,chosen.ty,chosen.tz]:[chosen.x,chosen.y,.03]):null;
+  const chosen=doc.points.find(p=>p.id===selected)||aimPoints(doc).find(p=>p.id===selected),isAim=doc.gimbalPoints?doc.gimbalPoints.some(p=>p.id===selected):selectionKind==='aim';
+  const anchor=chosen?(isAim&&doc.rig?.aimMode==='target'?[chosen.tx,chosen.ty,chosen.tz]:[chosen.x,chosen.y,.03]):null;
+  gizmoHits=[];
+  if(chosen&&doc.rig?.aimMode==='target'&&isAim){
+   const origin=[chosen.tx,chosen.ty,chosen.tz],start=project(origin);
+   for(const [axis,k,color] of [[0,'tx','#ee8585'],[1,'ty','#8cdb9b'],[2,'tz','#82afff']]){
+    const world=[...origin];world[axis]+=1;const q=project(world);let vx=q[0]-start[0],vy=q[1]-start[1];
+    // Top view collapses Z; expose a diagonal height handle instead.
+    if(Math.hypot(vx,vy)<scale*.12){vx=scale*.7;vy=scale*.7;}
+    const length=Math.hypot(vx,vy),dx=vx/length,dy=vy/length,end=[start[0]+dx*62,start[1]+dy*62];
+    ctx.beginPath();ctx.moveTo(start[0]+dx*14,start[1]+dy*14);ctx.lineTo(...end);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(...end);ctx.lineTo(end[0]-dx*10-dy*5,end[1]-dy*10+dx*5);ctx.lineTo(end[0]-dx*10+dy*5,end[1]-dy*10-dx*5);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.fillText(['X','Y','Z'][axis],Math.max(5,Math.min(w-15,end[0]+5)),Math.max(12,Math.min(h-5,end[1]-5)));
+    gizmoHits.push({id:chosen.id,k,x:start[0],y:start[1],dx,dy,vx,vy});
+   }
+  }
   selectionPosition(anchor&&!drag?{id:chosen.id,name:chosen.name,point:project(anchor),width:w,height:h}:null);
-  ctx.fillStyle=colors.text;ctx.fillText(`Grid ${Number((step/unit).toFixed(2))} ${doc.units} · wheels ${Math.round((doc.rig?.wheel||.08)*1000)} mm · estimated rig`,12,20);ctx.fillText(doc.rig?.aimMode==='target'?`Aim ball / handle: ${aimAxis==='z'?'height':'XY'} · empty: orbit · right-drag: pan`:'Point / handle: drag XY · empty: orbit · right-drag: pan',12,h-12);ctx.fillText('Frame guide: 16:9 · 50° (illustrative)',12,35);
-  if(drag?.edit&&draft){const target=drag.edit==='target'?draft.points.find(p=>p.id===drag.id):null;const p=target?{x:target.tx,y:target.ty,z:target.tz}:drag.edit==='point'?draft.points.find(p=>p.id===drag.id):drag.position;if(p)ctx.fillText(`X ${(p.x/unit).toFixed(2)} · Y ${(p.y/unit).toFixed(2)}${p.z===undefined?'':' · Z '+(p.z/unit).toFixed(2)} ${doc.units} · Esc cancels`,12,50);}
+  ctx.fillStyle=colors.text;ctx.fillText(`Grid ${Number((gridStep/unit).toFixed(2))} ${doc.units} · wheels ${Math.round((doc.rig?.wheel||.08)*1000)} mm · estimated rig`,12,20);ctx.fillText(doc.rig?.aimMode==='target'?`Aim ball / handle: ${aimAxis==='z'?'height':'XY'} · empty: orbit · right-drag: pan`:'Point / handle: drag XY · empty: orbit · right-drag: pan',12,h-12);ctx.fillText('Frame guide: 16:9 · 50° (illustrative)',12,35);
+  if(drag?.edit&&draft){const target=drag.edit==='target'?aimPoints(draft).find(p=>p.id===drag.id):null;const p=target?{x:target.tx,y:target.ty,z:target.tz}:drag.edit==='point'?draft.points.find(p=>p.id===drag.id):drag.position;if(p)ctx.fillText(`X ${(p.x/unit).toFixed(2)} · Y ${(p.y/unit).toFixed(2)}${p.z===undefined?'':' · Z '+(p.z/unit).toFixed(2)} ${doc.units} · Esc cancels`,12,50);}
  }
  canvas.tabIndex=0;
  canvas.onpointerdown=e=>{
   if(!last||(e.button!==undefined&&![0,2].includes(e.button)))return;canvas.focus?.();canvas.setPointerCapture(e.pointerId);
   if(e.button===2){e.preventDefault();drag={right:true,x:e.clientX,y:e.clientY,pan:[...pan],moved:false};return;}
   const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
-  const target=!e.shiftKey&&[...targetHits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).find(p=>Math.hypot(p.x-x,p.y-y)<12);
-  const handle=!target&&!e.shiftKey&&handleHits.find(p=>Math.hypot(p.x-x,p.y-y)<10);
-  const hit=!target&&!handle&&!e.shiftKey&&[...hits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).find(p=>Math.hypot(p.x-x,p.y-y)<12);
-  if((target||handle||hit)&&!canEdit())return;
+  const gizmo=!e.shiftKey&&gizmoHits.find(p=>{const dx=x-p.x,dy=y-p.y,along=dx*p.dx+dy*p.dy;return along>16&&along<72&&Math.abs(dx*p.dy-dy*p.dx)<9;});
+  const target=!gizmo&&!e.shiftKey&&[...targetHits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).find(p=>Math.hypot(p.x-x,p.y-y)<12);
+  const handle=!gizmo&&!target&&!e.shiftKey&&handleHits.find(p=>Math.hypot(p.x-x,p.y-y)<10);
+  const hit=!gizmo&&!target&&!handle&&!e.shiftKey&&[...hits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).find(p=>Math.hypot(p.x-x,p.y-y)<12);
+  if((gizmo||target||handle||hit)&&!canEdit())return;
   if(target){selectionKind='aim';select(target.id);}else if(hit){selectionKind='base';select(hit.id);}
-  drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,yaw,pitch,pan:[...pan],shift:e.shiftKey,aimAxis,geometry:{...geometry},edit:target?'target':handle?'handle':hit?'point':null,id:target?.id||hit?.id,handle,moved:false,original:last[0]};
+  drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,yaw,pitch,pan:[...pan],shift:e.shiftKey,aimAxis,gizmo,geometry:{...geometry},edit:gizmo?'gizmo':target?'target':handle?'handle':hit?'point':null,id:gizmo?.id||target?.id||hit?.id,handle,moved:false,original:last[0]};
  };
  canvas.oncontextmenu=e=>{if(!e.altKey)e.preventDefault();};
  function openVertexMenu(e){
@@ -135,10 +165,11 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
    if(Math.hypot(dx,dy)<4&&!drag.moved)return;drag.moved=true;
    const g=drag.geometry,a=dx/g.scale,b=-dy/(Math.sin(g.pitch)*g.scale),wx=a*Math.cos(g.yaw)+b*Math.sin(g.yaw),wy=-a*Math.sin(g.yaw)+b*Math.cos(g.yaw);
    draft=structuredClone(drag.original);const clamp=v=>Math.max(-1000,Math.min(1000,v));
-   if(drag.edit==='target'){const p=draft.points.find(p=>p.id===drag.id),old=drag.original.points.find(p=>p.id===drag.id);if(drag.aimAxis==='z')p.tz=clamp(old.tz-dy/g.scale);else{p.tx=clamp(old.tx+wx);p.ty=clamp(old.ty+wy);}}
+   if(drag.edit==='gizmo'){const p=aimPoints(draft).find(p=>p.id===drag.id),old=aimPoints(drag.original).find(p=>p.id===drag.id),g=drag.gizmo;p[g.k]=clamp(old[g.k]+(dx*g.vx+dy*g.vy)/(g.vx*g.vx+g.vy*g.vy));drag.position={x:p.tx,y:p.ty,z:p.tz};}
+   else if(drag.edit==='target'){const p=aimPoints(draft).find(p=>p.id===drag.id),old=aimPoints(drag.original).find(p=>p.id===drag.id);if(drag.aimAxis==='z')p.tz=clamp(old.tz-dy/g.scale);else{p.tx=clamp(old.tx+wx);p.ty=clamp(old.ty+wy);}}
    else if(drag.edit==='point'){const p=draft.points.find(p=>p.id===drag.id),old=drag.original.points.find(p=>p.id===drag.id);p.x=clamp(old.x+wx);p.y=clamp(old.y+wy);}
    else if(drag.handle.aim){
-    const {index,side,worldX,worldY,worldZ}=drag.handle,a=draft.points[index-1],b=draft.points[index],anchor=side===0?a:b;
+    const {index,side,worldX,worldY,worldZ}=drag.handle,a=aimPoints(draft)[index-1],b=aimPoints(draft)[index],anchor=side===0?a:b;
     const world=drag.aimAxis==='z'?[worldX,worldY,clamp(worldZ-dy/g.scale)]:[clamp(worldX+wx),clamp(worldY+wy),worldZ];
     const timing=controls(a,b,'tx');b.curves??={};
     ['tx','ty','tz'].forEach((k,j)=>{const c=[...controls(a,b,k)];c[0]=timing[0];c[2]=timing[2];c[side+1]=world[j]-anchor[k];b.curves[k]=c;if(b.curveMix)delete b.curveMix[k];});
@@ -155,7 +186,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   }
   if(drag.shift)pan=[drag.pan[0]+dx,drag.pan[1]+dy];else{yaw=drag.yaw+dx*.008;pitch=Math.max(.15,Math.min(Math.PI/2,drag.pitch+dy*.008));}if(last)draw(...last);
  };
- function finish(abort=false){if(!drag)return;if(drag.right){const right=drag;drag=null;if(!abort&&!right.moved)openVertexMenu({clientX:right.x,clientY:right.y});renderKey=null;if(last)draw(...last);return;}const edited=drag.edit&&drag.moved,next=draft,type=drag.handle?.aim?'aim-handle':drag.edit;drag=null;draft=null;if(edited&&!abort)commit(next,type==='aim-handle'?'Reshaped aim curve · XYZ handle timing linked':type==='target'?'Moved aim target':type==='point'?'Moved pose X/Y':'Reshaped path · X/Y handle timing linked');else if(edited)cancel();else{renderKey=null;if(last)draw(...last);}}
+ function finish(abort=false){if(!drag)return;if(drag.right){const right=drag;drag=null;if(!abort&&!right.moved)openVertexMenu({clientX:right.x,clientY:right.y});renderKey=null;if(last)draw(...last);return;}const edited=drag.edit&&drag.moved,next=draft,type=drag.handle?.aim?'aim-handle':drag.edit;drag=null;draft=null;if(edited&&!abort)commit(next,type==='aim-handle'?'Reshaped aim curve · XYZ handle timing linked':['target','gizmo'].includes(type)?'Moved aim target':type==='point'?'Moved pose X/Y':'Reshaped path · X/Y handle timing linked');else if(edited)cancel();else{renderKey=null;if(last)draw(...last);}}
  canvas.onpointerup=()=>finish();canvas.onpointercancel=()=>finish(true);canvas.onlostpointercapture=()=>finish(true);canvas.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish(true);}};
  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.3,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));if(last)draw(...last);};
  new ResizeObserver(()=>{if(last)draw(...last);}).observe(canvas);

@@ -1,18 +1,21 @@
 import {channels,channelNames,controls,curveValue,arrivals,retime,retimeSelection,applyPreset} from './curves.mjs';
 import {icon} from './icons.js';
-import {distanceFactor,total} from './sequence.mjs';
+import {distanceFactor,total,trackDoc} from './sequence.mjs';
 const NS='http://www.w3.org/2000/svg';
-export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,isPlaying,preview,remove=()=>{}}){
- let visible=new Set(['y']),selectedKeys=new Set(),selectionOwner=null;
- let channel='y',draft=null,drag=null,lastTime=0,geometry;
- root.innerHTML=`<div class="graph-tools"><div id="channels" class="channel-groups"><div class="channel-group" role="group" aria-label="Base channels"><span>Base</span><div id="base-channels" class="segmented"></div></div><div class="channel-group" role="group" aria-label="Gimbal channels"><span>Gimbal</span><div id="gimbal-channels" class="segmented"></div></div></div><button id="keys-all" title="Select every pose for grouped timing edits">Select all keys</button><label title="Scale selected arrival times about zero; 50% takes half as long">Timing % <input id="keys-scale" type="number" min="1" max="1000" value="100" style="width:65px"></label><button id="keys-scale-apply" title="Scale selected pose times while preserving values and curve shapes">Scale timing</button><button id="curve-type" aria-haspopup="menu">Keyframe type ▾</button><div id="curve-menu" class="curve-menu" role="menu" hidden><button id="curve-flat" role="menuitem">Smooth</button><button id="curve-linear" role="menuitem">Linear</button><button id="curve-in" role="menuitem">Ease in</button><button id="curve-out" role="menuitem">Ease out</button><button id="curve-hold" role="menuitem">Insert hold pose</button></div></div><div class="graph-wrap"><button id="graph-delete" class="point-trash" hidden></button><button id="curve-fit" class="graph-fit" aria-label="Frame all keyframes" title="Frame all keyframes">⛶</button><svg id="curve-plot" role="img" aria-label="Animation graph. Drag diamonds to edit keyframes and circles to edit Bézier handles." tabindex="0"></svg></div><form id="key-form" class="key-fields"><span id="key-label">Select a keyframe</span><label>Time (s)<input id="key-time" type="number" step=".1" min="0"></label><label><span id="key-value-label">Value</span><input id="key-value" type="number" step=".1"></label><button>Apply keyframe</button><span class="muted">Shift-click: add channels/keys · multi-key drag: move times · Alt-drag: scale · circle: handle · empty: scrub</span></form>`;
- const $=id=>root.querySelector('#'+id),svg=$('curve-plot');
+export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,isPlaying,preview,remove=()=>{},group=null,getDuration=()=>total(getDoc()),add=()=>{},hold=()=>{}}){
+ let visible=new Set([group==='gimbal'?'pan':'y']),selectedKeys=new Set(),selectionOwner=null;
+ let channel=group==='gimbal'?'pan':'y',draft=null,drag=null,lastTime=0,geometry;
+ root.innerHTML=`<div class="graph-tools"><div id="channels" class="channel-groups"><div class="channel-group" role="group" aria-label="Base channels"><span>Base</span><div id="base-channels" class="segmented"></div></div><div class="channel-group" role="group" aria-label="Gimbal channels"><span>Gimbal</span><div id="gimbal-channels" class="segmented"></div></div></div><button id="key-add" title="Capture this part at the playhead; other track is unchanged">+ Key</button><button id="keys-all" title="Select every pose for grouped timing edits">Select all keys</button><label title="Scale selected arrival times about zero; 50% takes half as long">Timing % <input id="keys-scale" type="number" min="1" max="1000" value="100" style="width:65px"></label><button id="keys-scale-apply" title="Scale selected pose times while preserving values and curve shapes">Scale timing</button><button id="curve-type" aria-haspopup="menu">Keyframe type ▾</button><div id="curve-menu" class="curve-menu" role="menu" hidden><button id="curve-flat" role="menuitem">Smooth</button><button id="curve-linear" role="menuitem">Linear</button><button id="curve-in" role="menuitem">Ease in</button><button id="curve-out" role="menuitem">Ease out</button><button id="curve-hold" role="menuitem">Insert hold pose</button></div></div><div class="graph-wrap"><button id="graph-delete" class="point-trash" hidden></button><button id="curve-fit" class="graph-fit" aria-label="Frame all keyframes" title="Frame all keyframes">⛶</button><svg id="curve-plot" role="img" aria-label="Animation graph. Drag diamonds to edit keyframes and circles to edit Bézier handles." tabindex="0"></svg></div><form id="key-form" class="key-fields"><span id="key-label">Select a keyframe</span><label>Time (s)<input id="key-time" type="number" step="any" min="0"></label><label><span id="key-value-label">Value</span><input id="key-value" type="number" step="any"></label><button>Apply keyframe</button><span class="muted">Shift-click: add channels/keys · multi-key drag: move times · Alt-drag: scale · circle: handle · empty: scrub</span></form>`;
+ root.querySelectorAll('[id]').forEach(el=>{el.dataset.localId=el.id;if(group)el.id=group+'-'+el.id;});
+ const $=id=>root.querySelector('[data-local-id="'+id+'"]'),svg=$('curve-plot');
+ if(group)$(group==='base'?'gimbal-channels':'base-channels').parentElement.hidden=true;
+ $('key-add').onclick=add;
  $('graph-delete').innerHTML=icon('trash');$('graph-delete').onclick=()=>{if(!isPlaying()&&getSelected())remove(getSelected());};
  channels.forEach(k=>{const b=document.createElement('button');b.textContent=channelNames[k];b.dataset.channel=k;b.onclick=e=>{if(e.shiftKey){if(visible.has(k)&&visible.size>1)visible.delete(k);else visible.add(k);}else visible=new Set([k]);channel=visible.has(k)?k:[...visible].at(-1);render();};$( ['x','y','heading'].includes(k)?'base-channels':'gimbal-channels').append(b);});
  function openMenu(x,y){if(isPlaying())return;const menu=$('curve-menu');menu.hidden=false;menu.style.left=Math.max(8,Math.min(innerWidth-190,x))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-210,y))+'px';}
  $('curve-type').onclick=()=>{const r=$('curve-type').getBoundingClientRect();if(!$('curve-menu').hidden)$('curve-menu').hidden=true;else openMenu(r.left,r.bottom+4);};
  svg.oncontextmenu=e=>{e.preventDefault();const key=e.target.closest('[data-key]');if(key)select(key.dataset.key);openMenu(e.clientX,e.clientY);};
- document.addEventListener('pointerdown',e=>{if(!e.target.closest('#curve-menu,#curve-type'))$('curve-menu').hidden=true;});
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-local-id=curve-menu],[data-local-id=curve-type]'))$('curve-menu').hidden=true;});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('curve-menu').hidden){$('curve-menu').hidden=true;e.stopImmediatePropagation();}},true);
  const channelColor=k=>({x:'#f09090',y:'#83d5a0',heading:'#e5c36f',pan:'#7bb9ee',tilt:'#d296ed',roll:'#ecac72',tx:'#f09090',ty:'#83d5a0',tz:'#7bb9ee'}[k]);
  const factor=doc=>['x','y','tx','ty','tz'].includes(channel)?distanceFactor(doc.units):1;
@@ -25,7 +28,7 @@ export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,
   let min=Math.min(0,...values),max=Math.max(1,...values),margin=(max-min)*.2;min-=margin;max+=margin;
   // Freeze graph bounds while dragging so the pointer never chases rescaling axes.
   if(drag){({min,max}=drag.bounds);}
-  const end=drag?drag.bounds.end:Math.max(3,total(doc))*1.1,x=t=>pad+t/end*(w-pad-15),y=v=>h-28-(v/f-min)/(max-min)*(h-48);
+  const end=drag?drag.bounds.end:Math.max(3,getDuration())*1.1,x=t=>pad+t/end*(w-pad-15),y=v=>h-28-(v/f-min)/(max-min)*(h-48);
   geometry={w,h,pad,min,max,end,x,y,f};
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
   for(let i=0;i<=5;i++){const t=end*i/5,yy=20+(h-48)*i/5;element('line',{x1:x(t),y1:20,x2:x(t),y2:h-28,class:'graph-grid'});element('text',{x:x(t),y:h-8,class:'graph-tick'},t.toFixed(1)+'s');element('line',{x1:pad,y1:yy,x2:w-15,y2:yy,class:'graph-grid'});element('text',{x:3,y:yy+4,class:'graph-tick'},(max-(max-min)*i/5).toFixed(1));}
@@ -43,25 +46,26 @@ export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,
    const px=x(times[i]),py=y(p[channel]||0);element('path',{d:`M${px} ${py-6}l6 6 -6 6 -6 -6Z`,class:'curve-key '+(selectedKeys.has(p.id)?'selected':''),'data-key':p.id,'data-index':i,'data-axis':channel,style:`fill:${selectedKeys.has(p.id)?'#fff':channelColor(channel)}`});
   });
   }
+  for(const k of visible){const p=doc.points.at(-1);if(p&&times.at(-1)+p.wait<getDuration()){const yy=h-28-((p[k]||0)/(['x','y','tx','ty','tz'].includes(k)?distanceFactor(doc.units):1)-min)/(max-min)*(h-48);element('line',{x1:x(times.at(-1)+p.wait),y1:yy,x2:x(getDuration()),y2:yy,class:'curve-line hold-line',style:`stroke:${channelColor(k)}`});}}
   element('line',{x1:x(time),y1:16,x2:x(time),y2:h-28,class:'playhead'});
   for(const id of ['curve-flat','curve-linear','curve-in','curve-out','curve-type','curve-hold'])$(id).disabled=isPlaying();$('key-form').querySelector('button').disabled=isPlaying()||!selected;
   const index=doc.points.findIndex(p=>p.id===selected),p=doc.points[index];$('key-form').querySelector('.muted').textContent=p?.curveMix?.[channel]||doc.points[index+1]?.curveMix?.[channel]?'Rotated compound curve · keys remain editable; choose a Keyframe type preset to replace its handles.':'Shift-click: add channels/keys · multi-key drag: move times · Alt-drag: scale · circle: handle · empty: scrub';$('key-label').textContent=p?`${p.name} · ${channelNames[channel]}`:'Select a keyframe';if(selectedKeys.size>1)$('key-label').textContent=selectedKeys.size+' poses selected · drag horizontally to retime';
-  const trash=$('graph-delete');trash.hidden=!p||isPlaying()||!!drag;if(p){trash.title='Delete whole pose '+p.name+' (base and aim). Undo restores it.';trash.setAttribute('aria-label','Delete pose '+p.name+' from graph');trash.style.left=Math.max(2,Math.min(w-34,x(times[index])+12))+'px';trash.style.top=Math.max(2,Math.min(h-30,y(p[channel]||0)-34))+'px';}
+  const trash=$('graph-delete');trash.hidden=!p||isPlaying()||!!drag;if(p){trash.title='Delete '+(group||'whole pose')+' key '+p.name+'. Undo restores it.';trash.setAttribute('aria-label','Delete '+(group||'pose')+' key '+p.name+' from graph');trash.style.left=Math.max(2,Math.min(w-34,x(times[index])+12))+'px';trash.style.top=Math.max(2,Math.min(h-30,y(p[channel]||0)-34))+'px';}
   $('key-value-label').textContent=`Value (${['x','y','tx','ty','tz'].includes(channel)?doc.units:'°'})`;
   for(const id of ['key-time','key-value'])$(id).disabled=!p||isPlaying();$('key-time').disabled=!p||index===0||isPlaying();
   if(document.activeElement!==$('key-time'))$('key-time').value=p?Number(times[index].toFixed(3)):'';
   if(document.activeElement!==$('key-value'))$('key-value').value=p?Number(((p[channel]||0)/f).toFixed(3)):'';
-  root.querySelectorAll('[data-channel]').forEach(b=>{b.hidden=['tx','ty','tz'].includes(b.dataset.channel)?doc.rig?.aimMode!=='target':['pan','tilt'].includes(b.dataset.channel)&&doc.rig?.aimMode==='target';b.classList.toggle('active',visible.has(b.dataset.channel));b.setAttribute('aria-pressed',String(visible.has(b.dataset.channel)));b.style.borderBottomColor=channelColor(b.dataset.channel);b.disabled=(b.dataset.channel==='heading'&&doc.rig?.baseMode==='follow')||(b.dataset.channel==='pan'&&doc.rig?.aimMode==='world');b.title=b.disabled?(b.dataset.channel==='pan'?'Pan counter-rotates automatically. Edit the world direction beside Gimbal aim.':'Rotation follows the path. Choose keyed rotation in Motion settings to edit it.'):'Edit '+channelNames[b.dataset.channel]+'. Shift-click to show multiple channels.';});
+  root.querySelectorAll('[data-channel]').forEach(b=>{b.hidden=(group==='gimbal'&&['x','y','heading'].includes(b.dataset.channel))||(group==='base'&&!['x','y','heading'].includes(b.dataset.channel))||(['tx','ty','tz'].includes(b.dataset.channel)?doc.rig?.aimMode!=='target':['pan','tilt'].includes(b.dataset.channel)&&doc.rig?.aimMode==='target');b.classList.toggle('active',visible.has(b.dataset.channel));b.setAttribute('aria-pressed',String(visible.has(b.dataset.channel)));b.style.borderBottomColor=channelColor(b.dataset.channel);b.disabled=(b.dataset.channel==='heading'&&doc.rig?.baseMode==='follow')||(b.dataset.channel==='pan'&&doc.rig?.aimMode==='world');b.title=b.disabled?(b.dataset.channel==='pan'?'Pan counter-rotates automatically. Edit the world direction beside Gimbal aim.':'Rotation follows the path. Choose keyed rotation in Motion settings to edit it.'):'Edit '+channelNames[b.dataset.channel]+'. Shift-click to show multiple channels.';});
  }
  $('keys-all').onclick=()=>{selectedKeys=new Set(getDoc().points.map(p=>p.id));selectionOwner=getSelected();render();};
  $('keys-scale-apply').onclick=()=>{if(isPlaying())return;try{if(!selectedKeys.size)throw Error('Select keys or choose Select all keys first.');const d=structuredClone(getDoc());retimeSelection(d,[...selectedKeys],Number($('keys-scale').value)/100,true);commit(d,'Scaled selected timing');}catch(error){receipt(error.message,true);}};
  function mode(kind){const d=structuredClone(getDoc());try{applyPreset(d,getSelected(),[channel],kind);commit(d,'Applied '+kind+' interpolation');$('curve-menu').hidden=true;}catch(error){receipt(error.message,true);}}
- $('curve-flat').onclick=()=>mode('smooth');$('curve-linear').onclick=()=>mode('linear');$('curve-in').onclick=()=>mode('in');$('curve-out').onclick=()=>mode('out');$('curve-hold').onclick=()=>{$('curve-menu').hidden=true;document.getElementById('hold').click();};$('curve-fit').onclick=()=>render();
- $('key-form').onsubmit=e=>{e.preventDefault();const d=structuredClone(getDoc()),index=d.points.findIndex(p=>p.id===getSelected());if(index<0)return;try{if(index)retime(d,index,Number($('key-time').value));const value=Number($('key-value').value)*factor(d);if(!Number.isFinite(value)||value!==limit(value))throw Error('Value is outside this channel’s planning limits.');d.points[index][channel]=value;commit(d,'Updated keyframe');}catch(error){receipt(error.message,true);}};
+ $('curve-flat').onclick=()=>mode('smooth');$('curve-linear').onclick=()=>mode('linear');$('curve-in').onclick=()=>mode('in');$('curve-out').onclick=()=>mode('out');$('curve-hold').onclick=()=>{$('curve-menu').hidden=true;hold();};$('curve-fit').onclick=()=>render();
+ $('key-form').onsubmit=e=>{e.preventDefault();const d=structuredClone(getDoc()),index=d.points.findIndex(p=>p.id===getSelected());if(index<0)return;try{const time=Number($('key-time').value);if(index&&time!==Number(arrivals(d)[index].toFixed(3)))retime(d,index,time);const shown=Number(((d.points[index][channel]||0)/factor(d)).toFixed(3)),entered=Number($('key-value').value),value=entered===shown?(d.points[index][channel]||0):entered*factor(d);if(!Number.isFinite(value)||value!==limit(value))throw Error('Value is outside this channel’s planning limits.');d.points[index][channel]=value;commit(d,'Updated keyframe');}catch(error){receipt(error.message,true);}};
  svg.onpointerdown=e=>{
   if(isPlaying()){receipt('Pause playback before editing or scrubbing.',true);return;}
   const target=e.target.closest('[data-index]'),r=svg.getBoundingClientRect();
-  if(!target){scrub(Math.max(0,Math.min(total(getDoc()),(e.clientX-r.left-geometry.pad)/(geometry.w-geometry.pad-15)*geometry.end)));return;}
+  if(!target){scrub(Math.max(0,Math.min(geometry.end,(e.clientX-r.left-geometry.pad)/(geometry.w-geometry.pad-15)*geometry.end)));return;}
   const i=Number(target.dataset.index);channel=target.dataset.axis||channel;if(target.dataset.key){const id=target.dataset.key;if(e.shiftKey){if(selectedKeys.has(id))selectedKeys.delete(id);else selectedKeys.add(id);selectionOwner=id;select(id);render();return;}if(!selectedKeys.has(id))selectedKeys=new Set([id]);selectionOwner=id;select(id);}
   draft=structuredClone(getDoc());drag={scale:e.altKey,ids:[...selectedKeys],axis:channel,index:i,side:target.dataset.side,startX:e.clientX,startY:e.clientY,bounds:{...geometry,f:factor(draft)},original:structuredClone(draft),moved:false};svg.setPointerCapture(e.pointerId);e.preventDefault();
  };
@@ -78,4 +82,22 @@ export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,
  new ResizeObserver(()=>render()).observe(svg);
  function setTime(time){lastTime=time;if(!geometry)return;const line=svg.querySelector('.playhead');if(line){const x=geometry.x(time);line.setAttribute('x1',x);line.setAttribute('x2',x);}}
  return {render,setTime,getPreview:()=>draft};
+}
+
+// Each graph edits a projection of one track. Merge only that list back into the
+// shot so edits cannot silently overwrite the other part's keys.
+export function mountTrackGraphs(root,options){
+ const views=[];
+ for(const group of ['gimbal','base']){
+  const panel=document.createElement('section');panel.className='track-editor';panel.dataset.track=group;
+  panel.setAttribute('aria-label',group==='gimbal'?'Gimbal timeline':'Base timeline');root.append(panel);
+  let sourceCache,trackCache,merged;
+  const merge=track=>{const source=options.getDoc();if(sourceCache!==source||trackCache!==track){sourceCache=source;trackCache=track;merged={...source,[group==='gimbal'?'gimbalPoints':'points']:track.points};}return merged;};
+  const view=mountGraph(panel,{...options,group,getDoc:()=>trackDoc(options.getDoc(),group),
+   getDuration:()=>total(options.getDoc()),getSelected:()=>trackDoc(options.getDoc(),group).points.some(p=>p.id===options.getSelected())?options.getSelected():null,
+   commit:(d,message)=>options.commit(merge(d),group+' · '+message),preview:d=>options.preview(merge(d)),
+   add:()=>options.add(group),hold:()=>options.hold(group)});
+  views.push({view,merge});
+ }
+ return {render:t=>views.forEach(({view})=>view.render(t)),setTime:t=>views.forEach(({view})=>view.setTime(t)),getPreview:()=>{const v=views.find(({view})=>view.getPreview());return v?v.merge(v.view.getPreview()):null;}};
 }

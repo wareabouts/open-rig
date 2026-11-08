@@ -52,3 +52,11 @@ test('past ghosts are blue and future ghosts red without tinting the current rig
  view.draw(doc,a,null,null,1.5);view.onion(true,1,1,.5);
  assert.ok(strokes.some(s=>s.style==='#70aaff'&&s.alpha===.16));assert.ok(strokes.some(s=>s.style==='#ff8585'&&s.alpha===.26));assert.ok(strokes.some(s=>s.style==='#c3cbd6'&&s.alpha===1));
 });
+
+test('ground uses a projected radial fade and restores compositing before drawing rig',()=>{
+ globalThis.devicePixelRatio=1;globalThis.ResizeObserver=class{observe(){}};
+ let stops=[],mode='source-over',saved=[],rigMode;
+ const ctx=new Proxy({save(){saved.push(mode);},restore(){mode=saved.pop();},createRadialGradient(){return {addColorStop:(...args)=>stops.push(args)};},stroke(){if(this.strokeStyle==='#fff')rigMode=mode;}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>{if(k==='globalCompositeOperation')mode=v;o[k]=v;return true;}});
+ const view=mountRoute({getContext:()=>ctx,getBoundingClientRect:()=>({width:800,height:300})},{select(){}});view.draw(blank(),origin(),null,null);
+ assert.deepEqual(stops.at(-1),[1,'rgba(0,0,0,0)']);assert.deepEqual(stops[0],[0,'#000']);assert.equal(rigMode,'source-over');
+});

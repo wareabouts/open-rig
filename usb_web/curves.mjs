@@ -24,6 +24,7 @@ export function retime(doc,index,time){
  const delta=time-times[index];doc.points[index].duration+=delta;if(index+1<doc.points.length)doc.points[index+1].duration-=delta;
 }
 export function validateCurves(p){
+ if(p.handleModes!==undefined&&(!p.handleModes||typeof p.handleModes!=='object'||Array.isArray(p.handleModes)||Object.entries(p.handleModes).some(([k,v])=>!channels.includes(k)||!['free','aligned','linked'].includes(v))))throw Error('Invalid handle linkage.');
  if(p.curveMix!==undefined){
   if(!p.curveMix||typeof p.curveMix!=='object'||Array.isArray(p.curveMix))throw Error('Invalid rotated curves.');
   for(const [k,terms] of Object.entries(p.curveMix)){
@@ -97,4 +98,19 @@ export function applyPreset(doc,id,axes,kind){
   const a=doc.points[i-1],b=doc.points[i];b.curves??={};
   for(const k of axes){const delta=(b[k]||0)-(a[k]||0);if(b.curveMix)delete b.curveMix[k];b.curves[k]=kind==='linear'?[1/3,delta/3,2/3,-delta/3]:kind==='in'?[.42,0,1,0]:kind==='out'?[0,0,.58,0]:[1/3,0,2/3,0];}
  }
+}
+
+// Couple the tangent at a key in actual seconds/value units, not normalized
+// fractions; neighboring segments can have different durations.
+export function editCurveHandle(doc,index,channel,side,timeFraction,valueDelta,mode='free'){
+ const a=doc.points[index-1],b=doc.points[index];if(!a||!b)return;
+ const c=[...controls(a,b,channel)];c[side]=Math.max(side===0?0:c[0],Math.min(side===0?c[2]:1,timeFraction));c[side+1]=valueDelta;b.curves??={};b.curves[channel]=c;if(b.curveMix)delete b.curveMix[channel];
+ if(mode==='free')return;
+ const otherIndex=side===0?index-1:index+1,oa=doc.points[otherIndex-1],ob=doc.points[otherIndex];if(!oa||!ob)return;
+ const os=side===0?2:0,o=[...controls(oa,ob,channel)],dt=(side===0?c[0]:c[2]-1)*b.duration,oldDt=(os===0?o[0]:o[2]-1)*ob.duration;
+ let opposite=mode==='linked'?-dt:Math.sign(-dt)*Math.abs(oldDt);
+ const fraction=os===0?opposite/ob.duration:1+opposite/ob.duration;
+ o[os]=Math.max(os===0?0:o[0],Math.min(os===0?o[2]:1,fraction));opposite=(os===0?o[0]:o[2]-1)*ob.duration;
+ o[os+1]=Math.abs(dt)>1e-9?valueDelta/dt*opposite:mode==='linked'?-valueDelta:-Math.sign(valueDelta)*Math.abs(o[os+1]);
+ ob.curves??={};ob.curves[channel]=o;if(ob.curveMix)delete ob.curveMix[channel];
 }

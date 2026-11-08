@@ -3,6 +3,9 @@
 #include <esp_gattc_api.h>
 #include <atomic>
 #include "VelocityRamp.h"
+#include "RigNetwork.h"
+static RigNetwork network;
+static uint32_t usbHeartbeat=0;
 
 // USB protocol v2: expiring pan/tilt holds plus legacy bounded pan pulses.
 enum Phase { IDLE, SCANNING, CONNECTING, READY, ERROR_STATE };
@@ -23,7 +26,7 @@ static int16_t speed = 0, tiltSpeed = 0;
 static uint32_t holdId = 0, holdSequence = 0, holdUpdate = 0;
 static uint32_t began = 0, lastSend = 0, heartbeat = 0, lastQuery = 0, lastReport = 0;
 static unsigned stopsLeft = 0;
-static char command[96];
+static char command[384];
 static size_t commandLength = 0;
 static bool overflow = false;
 
@@ -68,10 +71,12 @@ static void report() {
   int current=phase.load();
   const char *name=disconnectPending ? "disconnecting" : names[current];
   bool fresh=current==READY && freshStatus();
-  Serial.printf("{\"protocol\":3,\"gimbal\":\"%s\",\"moving\":%s,\"stopping\":%s,\"status_fresh\":%s,\"status_age_ms\":%lu,\"status_count\":%lu,\"mode_code\":%u,\"error\":\"%s\",\"uptime_ms\":%lu,\"output_pan\":%d,\"output_tilt\":%d,\"releasing\":%s}\n",
+  char output[768];
+  snprintf(output,sizeof(output),"{\"protocol\":3,\"gimbal\":\"%s\",\"moving\":%s,\"stopping\":%s,\"status_fresh\":%s,\"status_age_ms\":%lu,\"status_count\":%lu,\"mode_code\":%u,\"error\":\"%s\",\"uptime_ms\":%lu,\"output_pan\":%d,\"output_tilt\":%d,\"releasing\":%s,\"rig_id\":\"%s\",\"wifi_connected\":%s,\"wifi_ip\":\"%s\"}",
     name,moving?"true":"false",(stopsLeft || releasing)?"true":"false",fresh?"true":"false",
     (unsigned long)(lastStatus.load()?millis()-lastStatus.load():0),
-    (unsigned long)replies.load(),mode.load(),errorText.load(),(unsigned long)millis(),int(ramp.pan),int(ramp.tilt),releasing?"true":"false");
+    (unsigned long)replies.load(),mode.load(),errorText.load(),(unsigned long)millis(),int(ramp.pan),int(ramp.tilt),releasing?"true":"false",network.id.c_str(),network.connected()?"true":"false",network.address().c_str());
+  Serial.println(output);network.report(output);
 }
 
 // Discovery may block in the BLE library. Keep it off the command/motion loop.
@@ -118,7 +123,11 @@ static void connectionTask(void *) {
   vTaskDelete(nullptr);
 }
 
-static void handle(const char *text) {
+static void handle(const char *text, bool wireless=false) {
+  if(!wireless && !strncmp(text,"WIFI ",5)){if(moving||holdId)errorText.store("Stop motion before provisioning Wi-Fi.");else if(!network.provision(text))errorText.store("Invalid Wi-Fi settings. Retry provisioning from Settings.");report();return;}
+  if(wireless && !strncmp(text,"WIFI",4))return;
+  if(!wireless && network.owned() && strcmp(text,"STOP") && strcmp(text,"HELLO") && strcmp(text,"STATUS"))return;
+  if(!wireless && !strcmp(text,"HEARTBEAT"))usbHeartbeat=millis();
   if(!strcmp(text,"HEARTBEAT")) { heartbeat=millis(); return; }
   if(!strcmp(text,"STOP")) { if(phase.load()==READY && !workerBusy.load()) stopMotion(); report(); return; }
   if(!strcmp(text,"HELLO") || !strcmp(text,"STATUS")) { report(); return; }
@@ -181,6 +190,7 @@ void setup() {
   for(uint8_t pin:{27,23}) { digitalWrite(pin,HIGH); pinMode(pin,OUTPUT); digitalWrite(pin,HIGH); }
   pinMode(25,OUTPUT); digitalWrite(25,LOW); pinMode(0,INPUT_PULLUP);
   Serial.begin(115200);
+  network.begin();
   BLEDevice::init("Open Gimbal USB bridge");
   client=BLEDevice::createClient();
   report();
@@ -195,6 +205,9 @@ void loop() {
     } else if(commandLength<sizeof(command)-1) command[commandLength++]=c;
     else overflow=true;
   }
+  String netCommand=network.poll(moving||holdId||(usbHeartbeat&&millis()-usbHeartbeat<1200));
+  if(network.takeLost()){stopMotion();heartbeat=0;}
+  if(netCommand.length())handle(netCommand.c_str(),true);
   uint32_t now=millis();
   if(!workerBusy.load()) {
     if(phase.load()==READY && !client->isConnected()) {

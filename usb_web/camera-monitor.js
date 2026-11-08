@@ -1,16 +1,22 @@
 // Video is independent of simulation and USB commands. Never store stream credentials.
 export function mountCameraMonitor(){
  const $=id=>document.getElementById(id);
- let token='',visible=false,running=false,lastFrame=0,objectURL='',setup=null,generation=0;
- async function request(path,body){
+ let token='',visible=false,running=false,lastFrame=0,objectURL='',setup=null,generation=0,demanded=false,frameSerial=null,frameReceived=0,requestMs=0,decodeAge=0;
+ async function request(path,body,retry=true){
   if(!token){const r=await fetch('/api/session');token=(await r.json()).token;}
   const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Session-Token':token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000)});
+  if(r.status===403&&retry){token='';return request(path,body,false);}
   if(!r.ok){if(r.status===403)token='';throw Error((await r.json()).error||'Video request failed. Retry the receiver.');}
   return r;
  }
- function message(text){$('camera-status').textContent=text;}
+ function message(text){$('camera-status').textContent=text;const summary=document.querySelector('[data-summary]');if(summary)summary.textContent=text;}
  function openSettings(){document.dispatchEvent(new CustomEvent('open-settings',{detail:'stream-settings'}));addresses();status();}
- $('camera-config').onclick=openSettings;$('camera-stale').onclick=openSettings;$('stream-status').onclick=openSettings;
+ $('camera-config').onclick=openSettings;$('camera-stale').onclick=openSettings;
+ const menu=document.createElement('section');menu.className='connection-popover';menu.hidden=true;menu.innerHTML='<strong>Camera stream</strong><p data-summary>Waiting for receiver status</p><button data-retry title="Restart the receiver using the current Mac address">Start / retry</button><button data-setup title="Network address, passphrase and stream settings">Stream settings…</button>';
+ document.body.append(menu);$('stream-status').onclick=()=>{menu.hidden=!menu.hidden;if(!menu.hidden){const r=$('stream-status').getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-8,r.left))+'px';menu.style.top=(r.bottom+6)+'px';}};menu.querySelector('[data-retry]').onclick=async()=>{await addresses();$('camera-start').click();};menu.querySelector('[data-setup]').onclick=()=>{menu.hidden=true;openSettings();};document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!$('stream-status').contains(e.target))menu.hidden=true;});document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;});
+ document.addEventListener('camera-demand',e=>{demanded=!!e.detail;});
+ const metrics=document.createElement('p');metrics.className='muted';metrics.id='camera-metrics';$('stream-settings').append(metrics);
+
  $('camera-expand').onclick=()=>{const expanded=$('camera-monitor').classList.toggle('expanded');$('camera-expand').setAttribute('aria-expanded',String(expanded));$('camera-expand').title=expanded?'Shrink camera preview':'Expand camera preview';$('camera-expand').setAttribute('aria-label',$('camera-expand').title);};
  $('camera-hide').onclick=()=>$('view-camera').click();
  function stale(){const old=!lastFrame||performance.now()-lastFrame>2000;$('camera-stale').hidden=!old;$('camera-image').classList.toggle('stale',old);}
@@ -24,8 +30,8 @@ export function mountCameraMonitor(){
  $('camera-copy').onclick=async()=>{if(!setup)return;try{await navigator.clipboard.writeText(setup.url);message('SRT destination copied, including the stream passphrase.');}catch{message('Clipboard unavailable. Enter the displayed address, port 8890 and stream passphrase on the phone.');}};
  function clearImage(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';$('camera-image').removeAttribute('src');$('camera-image').hidden=true;stale();}
  async function status(){try{const state=await(await request('/api/video')).json();const recovery=state.frames>0?'Video stopped arriving. Click Start / retry, then restart streaming on the phone.':state.error;running=state.running;const label=state.state==='live'?'Live':running?'Waiting':'Off';$('stream-status').textContent='Stream · '+label;$('stream-status').dataset.state=state.state;$('camera-mini-status').textContent=label;$('camera-detail').textContent=state.detail||'No receiver errors';if(!state.frames&&objectURL){lastFrame=0;clearImage();}if(!running){lastFrame=0;message(recovery||'Receiver off. Choose the Mac address and click Start / retry.');}else if(state.state!=='live'){message(recovery||'Waiting for video. Check phone destination, passphrase, same Wi-Fi and SRT output.');}else{message('Receiving · up to 12 fps · no audio');}}catch(e){running=false;$('stream-status').textContent='Stream · offline';$('stream-status').dataset.state='off';$('camera-mini-status').textContent='Offline';message(e.message);}stale();}
- async function frame(){const current=generation;if(visible&&running&&!document.hidden)try{const r=await request('/api/video/frame');if(r.status===200){const blob=await r.blob();if(current===generation&&running){const next=URL.createObjectURL(blob),old=objectURL;objectURL=next;$('camera-image').src=next;if(old)URL.revokeObjectURL(old);}}else lastFrame=0;}catch{lastFrame=0;}if(visible)stale();setTimeout(frame,85);}
- $('camera-image').onload=()=>{$('camera-image').hidden=false;lastFrame=running?performance.now():0;stale();};
+ async function frame(){const current=generation;if((visible||demanded)&&running&&!document.hidden)try{const started=performance.now(),r=await request('/api/video/frame');requestMs=performance.now()-started;if(r.status===200){const serial=r.headers.get('X-Frame-Number');decodeAge=Number(r.headers.get('X-Frame-Age-Ms'))||0;if(serial!==frameSerial){frameSerial=serial;frameReceived=performance.now()-decodeAge;}const blob=await r.blob();if(current===generation&&running){const next=URL.createObjectURL(blob),old=objectURL;objectURL=next;$('camera-image').src=next;if(old)URL.revokeObjectURL(old);}}else lastFrame=0;}catch{lastFrame=0;}if(visible)stale();setTimeout(frame,85);}
+ $('camera-image').onload=()=>{$('camera-image').hidden=false;lastFrame=running?frameReceived:0;metrics.textContent='Local frame request '+Math.round(requestMs)+' ms · decoded frame age '+Math.round(performance.now()-frameReceived)+' ms. These exclude camera capture and encoding; not end-to-end latency.';document.dispatchEvent(new CustomEvent('camera-frame',{detail:{image:$('camera-image'),receivedAt:lastFrame}}));stale();};
  $('camera-image').onerror=()=>{lastFrame=0;stale();};
  setInterval(status,1000);status();frame();
  window.addEventListener('pagehide',clearImage);

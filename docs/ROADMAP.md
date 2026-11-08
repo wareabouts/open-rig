@@ -1,6 +1,6 @@
 # Development tiers
 
-Updated 2026-11-07. This is the priority and dependency map, not a schedule or a claim that planned hardware works. The tiers below are a proposed delivery order. Feature behavior and validation evidence live in [APP.md](APP.md) and the linked protocol documents.
+Updated 2026-11-08. This is the priority and dependency map, not a schedule or a claim that planned hardware works. The tiers below are a proposed delivery order. Feature behavior and validation evidence live in [APP.md](APP.md) and the linked protocol documents.
 
 ## Current baseline
 
@@ -8,7 +8,7 @@ Available: simulated base/aim control; separate Posed Path and Sequenced Route d
 
 Recent planning work includes distance-spaced blue/red onion skins, multi-channel selection and grouped retiming, editable spatial aim curves, vertex easing menus, right-drag panning, selected-key deletion with Undo, independent stacked base/gimbal timelines, aim translation gizmos and a fading ground grid. These are Tier 1 improvements; they do not advance the physical execution gates.
 
-Current status: Tier 1 is active. Tier 2 has component experiments but still needs integrated measurement and stopping tests. Tiers 3 and 4 are not implemented. Tier 5 has working Pixel video and USB gimbal control as partial groundwork; ESP32 Wi-Fi and camera API control remain future work. Tier 6 remains planned.
+Current status: the requested Tier 1 closeout batch is implemented, with remaining validation and deferred planner features listed in the November 8 update below. Tier 2 has preparation tools but still needs integrated measurement and stopping tests. Tiers 3 and 4 are not implemented. Tier 5 has Pixel video, USB gimbal control and compiled Wi-Fi groundwork awaiting hardware validation. Tier 6 now has a simulation-only patch-tracking prototype.
 
 ## Tier 1: Finish the planning workflow
 
@@ -93,3 +93,18 @@ Current status: Tier 1 is active. Tier 2 has component experiments but still nee
 A tier is a dependency/priority classification, not issue status. Track implementation tickets in [GitHub Issues](https://github.com/wareabouts/open-rig/issues) and link them here as they are created. Record settled choices in [DECISIONS.md](DECISIONS.md), with source, rationale, consequences and any superseding decision. Keep unconfirmed ideas labeled proposed; do not turn this roadmap's suggested order into a user-approved commitment.
 
 The in-app feedback store is a local intake queue, excluded from Git. Accepted work needs a versioned ticket or roadmap entry so it survives independently of that store. Completed UI feedback from 2026-11-07 is summarized in [APP.md](APP.md#viewport-layout-and-feedback-pass--110726).
+
+## November 8 batch status and next gate
+
+Delivered in the Tier 1 closeout batch: recoverable browser drafts and view/Home state, linked/aligned handles, keyboard deletion/Undo, relative entry in Posed Path with legacy route preservation, camera retry controls beside its chip, and local frame timing diagnostics. Shitty Cameraman replaces the third tab with demo/live-video patch selection, confidence and framing controls, and bounded simulated gimbal following. This is early Tier 6 experimentation, not physical autonomy.
+
+Tier 2 preparation now has a telemetry contract, fault-state demo and bench checklist in TELEMETRY.md. Existing-network Wi-Fi, USB provisioning, discovery and authenticated transport are prepared in firmware and the bridge. NETWORK.md records the compile configuration and remaining hardware tests.
+
+Tier 1's proposed closeout batch is implemented. The broader tier is not claimed fully validated: representative live-phone latency/CPU measurements, long-run tracker tests, and camera reconnect with a real stream remain. General base compensation and symbolic relative-route editing remain separate follow-up features. They must not hold up wiring/calibration work, and they are not silently treated as complete.
+
+Next development batch, in order:
+
+1. Attach ESP32, verify its flash capacity, upload the Wi-Fi build and provision the user's network. Test discovery, authentication, transport switching, controller loss and simultaneous BLE/video before relying on desk operation.
+2. Integrate the actual wheel encoders and drivers against the telemetry contract. Measure geometry, signs, effective travel and stop behavior using the bench checklist.
+3. Replace diagnostic simulated feedback with measured frames, keeping reference invalidation and stale/fault states explicit. Only then implement stationary teach/capture.
+4. Measure camera glass-to-glass latency and receiver CPU with the Pixel recording and streaming. Exercise subject loss/reselection on real footage before choosing tracker/transport upgrades.

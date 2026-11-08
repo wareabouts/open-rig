@@ -44,7 +44,7 @@ function render() {
   const usbError = s.usb === 'error' || !bridgeReachable;
   const gimbalError = b.gimbal === 'error' || connected && !b.status_fresh;
   updatePorts(s.ports);
-  el('usb-summary').textContent = usb ? 'Connected over USB' : usbBusy ? 'Checking firmware…' : 'Not connected';
+  el('usb-summary').textContent = usb ? 'Connected over '+(s.transport==='wifi'?'Wi-Fi':'USB') : usbBusy ? 'Checking firmware…' : 'Not connected';
   el('gimbal-summary').textContent = connected ? (b.status_fresh ? 'Connected · status verified' : 'Connected · status stale') :
     b.gimbal === 'scanning' ? 'Scanning nearby…' : b.gimbal === 'connecting' ? 'Checking status…' : b.gimbal === 'disconnecting' ? 'Disconnecting…' : 'Not connected';
   dot('usb-dot',usb,usbBusy); dot('gimbal-dot',ready,connecting);
@@ -59,7 +59,7 @@ function render() {
   el('disconnect-gimbal').hidden = !connected && !connecting;
   el('disconnect-gimbal').textContent = connecting && b.gimbal !== 'disconnecting' ? 'Cancel connection' : 'Disconnect gimbal';
   el('disconnect-gimbal').disabled = busy || b.gimbal === 'disconnecting';
-  el('usb-help').textContent = usb ? 'USB is ready. The ESP32 handles Bluetooth.' : usbBusy ? 'Waiting for the ESP32 firmware handshake…' :
+  el('usb-help').textContent = usb ? (s.transport==='wifi'?'Authenticated Wi-Fi is ready.':'USB is ready.')+' The ESP32 handles Bluetooth.' : usbBusy ? 'Waiting for the ESP32 firmware handshake…' :
     s.ports.length ? 'Choose the ESP32 port, then connect.' : 'Plug in the ESP32 with a data-capable USB cable, then refresh ports.';
   el('gimbal-help').textContent = ready ? 'Status verified. Bluetooth stays connected between moves.' : connecting ? 'Scanning can take about 10 seconds. You can cancel here.' :
     connected ? 'Waiting for a fresh status reply. Motion is paused.' : usb ? 'Connect to your known gimbal. Nearby devices are ignored.' : 'Connect the ESP32 first.';

@@ -17,6 +17,7 @@ class VideoTests(unittest.TestCase):
         receiver.frame=b'frame'
         receiver.updated=time.monotonic()
         self.assertEqual(receiver.latest(),b'frame')
+        frame,number,age=receiver.preview_frame();self.assertEqual(frame,b'frame');self.assertGreaterEqual(age,0);self.assertLess(age,100)
         receiver.updated-=3
         self.assertEqual(receiver.latest(),b'')
         receiver.stop()
@@ -41,7 +42,7 @@ class VideoHTTPTests(unittest.TestCase):
     def handler(self, path, token=None):
         from usb_bridge_server import make_handler
         from unittest.mock import Mock
-        self.video=Mock();self.video.latest.return_value=b'frame'
+        self.video=Mock();self.video.preview_frame.return_value=(b'frame',12,40)
         cls=make_handler(Mock(),'test-session',8766,self.video)
         handler=cls.__new__(cls)
         handler.path=path;handler.headers={'Host':'127.0.0.1:8766'}
@@ -53,13 +54,13 @@ class VideoHTTPTests(unittest.TestCase):
         for token in (None,'wrong'):
             h=self.handler('/api/video/frame',token);h.do_GET()
             self.assertEqual(h.respond.call_args.args[0],403)
-            self.video.latest.assert_not_called()
+            self.video.preview_frame.assert_not_called()
         h=self.handler('/api/video/frame','test-session');h.do_GET()
-        h.respond.assert_called_once_with(200,b'frame','image/jpeg')
+        h.respond.assert_called_once_with(200,b'frame','image/jpeg',{'X-Frame-Number':12,'X-Frame-Age-Ms':40})
 
     def test_stale_frame_has_no_body(self):
-        h=self.handler('/api/video/frame','test-session');self.video.latest.return_value=b'';h.do_GET()
-        h.respond.assert_called_once_with(204,b'','image/jpeg')
+        h=self.handler('/api/video/frame','test-session');self.video.preview_frame.return_value=(b'',12,3000);h.do_GET()
+        h.respond.assert_called_once_with(204,b'','image/jpeg',{'X-Frame-Number':12,'X-Frame-Age-Ms':3000})
 
     def test_foreign_origin_cannot_start_receiver(self):
         h=self.handler('/api/video/start','test-session');h.headers['Origin']='https://unrelated.example';h.do_POST()

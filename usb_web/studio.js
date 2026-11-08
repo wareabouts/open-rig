@@ -1,3 +1,7 @@
+import {createWorkspaceStore} from './workspace-store.mjs';
+import {mountTelemetry} from './telemetry.mjs';
+import {mountCameraman} from './cameraman.js';
+import {mountConnections} from './connections.js';
 import {mountCameraMonitor} from './camera-monitor.js';
 import {rigDefaults,pivotPose,manualStep} from './motion.mjs';
 import {mountRigControls} from './rig-controls.js';
@@ -9,6 +13,7 @@ import {blank,origin,point,relative,validate,total,sample,stepManual,distanceFac
 import {icon} from './icons.js';
 import {mountFeedback} from './feedback.js';
 const $=id=>document.getElementById(id);
+const store=createWorkspaceStore(localStorage);let corruptDraft=false,cameraman=null;
 let rigView=null,manualAim=null,onionSpacing=.5;
 let key='open-gimbal-shot-v1',docMode='plan',home=null,returning=null,routeView=null,graphView=null;
 let doc=blank(),pose=origin(),selected=null,referenced=false,playing=false,elapsed=0,workspace='plan',kind='forward',transport='usb',snapshot=null,token=null,keys=new Set(),aim={x:0,y:0},history=[],events=[],frames=[],lastFrame=0,pendingEditor=false,captureShot=null;
@@ -19,9 +24,10 @@ decorate();
 for(const [id,glyph,label] of [['view-fit','frame','Frame the route'],['go-start','start','Go to start'],['play','play','Preview animation'],['pause','pause','Pause preview'],['sim-stop','stop','Stop preview'],['settings','gear','Settings']]){const b=$(id);b.innerHTML=icon(glyph);b.setAttribute('aria-label',label);b.title=label;b.classList.add('icon-button');}
 
 function receipt(message,bad=false){$('notice-text').textContent=message;$('notice').classList.toggle('error',bad);events.push({time:new Date().toISOString(),message});events=events.slice(-300);$('undo').hidden=!history.length;}
-function persist(){try{localStorage.setItem(key,JSON.stringify(doc));return true;}catch{receipt("Couldn't save this shot: browser storage is full or unavailable. Export it before closing.",true);return false;}}
-try{const saved=localStorage.getItem(key);if(saved)doc=validate(JSON.parse(saved));}catch{receipt("Couldn't load the saved shot: its format is invalid. Import a backup; the saved data has been kept.",true);}
+function persist(){try{if(corruptDraft)throw Error('Recover or export the damaged draft first.');store.save(key,doc);return true;}catch{receipt("Couldn't save this shot: browser storage is full or unavailable. Export it before closing.",true);return false;}}
+try{doc=store.load(key,validate)||blank();}catch{corruptDraft=true;receipt("Couldn't load the saved shot: its format is invalid. Import a backup; the saved data has been kept.",true);}
 function change(message,fn){
+  if(corruptDraft){receipt('Saved shot is damaged. Open Settings → Recover previous save before editing; the original data is preserved.',true);return;}
   if(playing){receipt('Pause the rehearsal before editing points.',true);return;}
   const before=clone(doc);let fitted;try{fn();validate(doc);fitted=fitTiming(doc);validate(doc);}catch(e){doc=before;receipt(e.message,true);return;}
   history.push({doc:before});history=history.slice(-20);pendingEditor=false;try{localStorage.removeItem('open-gimbal-editor');}catch{}render();
@@ -72,13 +78,13 @@ $('edit-form').oninput=()=>{
 $('edit-form').onsubmit=e=>{e.preventDefault();commitEditor();};
 function renderPose(updateReadout=true){
   if(updateReadout)$('pose-readout').textContent='X '+distance(pose.x)+' · Y '+distance(pose.y)+' · rotation '+pose.heading.toFixed(1)+'°\nPan '+pose.pan.toFixed(1)+'° · tilt '+pose.tilt.toFixed(1)+'° · roll '+(pose.roll||0).toFixed(1)+'°';
-  const previewDoc=routeView?.getPreview()||graphView?.getPreview()||doc;remotePreview.units=doc.units;remotePreview.rig=doc.rig;routeView?.draw(workspace==='remote'?remotePreview:previewDoc,previewDoc!==doc?sample(previewDoc,elapsed).pose:pose,selected,home,elapsed);
+  const previewDoc=routeView?.getPreview()||graphView?.getPreview()||doc;remotePreview.units=doc.units;remotePreview.rig=workspace==='cameraman'?{...doc.rig,aimMode:'relative'}:doc.rig;routeView?.draw(['remote','cameraman'].includes(workspace)?remotePreview:previewDoc,previewDoc!==doc?sample(previewDoc,elapsed).pose:pose,selected,home,elapsed);
 }
 function renderPlayback(){
   const length=total(doc);$('progress').max=Math.max(length,.1);$('progress').value=elapsed;
   $('playback-status').textContent=Math.max(doc.points.length,doc.gimbalPoints?.length||0)<2?'Save at least two points to rehearse.':(playing?'Rehearsing':elapsed>=length?'Complete':elapsed?'Paused / stopped':'Ready to rehearse')+' · '+elapsed.toFixed(1)+' / '+length.toFixed(1)+' s · simulation only';
 }
-function stopPreview(message='Rehearsal stopped'){playing=false;returning=null;keys.clear();aim={x:0,y:0};drawAim();render();receipt(message);}
+function stopPreview(message='Rehearsal stopped'){cameraman?.pause();playing=false;returning=null;keys.clear();aim={x:0,y:0};drawAim();render();receipt(message);}
 function drawAim(){$('aim-thumb').style.transform='translate('+aim.x*60+'px,'+aim.y*60+'px)';}
 $('reference').onclick=()=>{
  if(!commitEditor()||playing)return;
@@ -116,7 +122,7 @@ for(const [id,delta] of [['earlier',-1],['later',1]])$(id).onclick=()=>selectedA
 
 function captureTrack(group){if(!commitEditor()||playing)return;change('Captured '+group+' key at playhead',()=>{selected=insertTrackKey(doc,group,elapsed,{...newPoint(pose),...pose},crypto.randomUUID());});}
 function holdTrack(group){if(!commitEditor()||playing)return;const list=trackDoc(doc,group).points,p=list.find(p=>p.id===selected);if(!p){receipt('Select a '+group+' key before adding a hold.',true);return;}change('Inserted '+group+' hold key',()=>{if(list.length>=MAX_POINTS)throw Error('Delete a key first; the track limit is 32.');const q={...clone(p),id:crypto.randomUUID(),curves:{},curveMix:{},name:(p.name+' hold').slice(0,60),duration:1,wait:0};list.splice(list.indexOf(p)+1,0,q);selected=q.id;});}
-function deletePose(id){if(!id||!commitEditor())return;change('Deleted key · Undo restores it',()=>{removeTrackKey(doc,id);selected=null;invalidateMotion(doc);elapsed=Math.min(elapsed,total(doc));pose=sample(doc,elapsed).pose;});}
+function deletePose(id){if(!id||(Array.isArray(id)&&!id.length)||!commitEditor())return;change('Deleted key · Undo restores it',()=>{for(const target of (Array.isArray(id)?[...id].reverse():[id]))removeTrackKey(doc,target);selected=null;invalidateMotion(doc);elapsed=Math.min(elapsed,total(doc));pose=sample(doc,elapsed).pose;});}
 $('delete').onclick=()=>deletePose(selected);
 $('move-here').onclick=()=>{if(!commitEditor())return;const p=doc.points.find(p=>p.id===selected);if(p){pose=sample(doc,arrivals(doc)[doc.points.indexOf(p)]).pose;referenced=true;renderPose();receipt('Preview moved to '+p.name+' · no hardware movement');}};
 $('go-start').onclick=()=>{if(!commitEditor())return;stopPreview('Preview returned to start');elapsed=0;pose=sample(doc,0).pose;referenced=true;render();};
@@ -152,51 +158,45 @@ function tick(now){
   if(now-lastFrame>100){renderPlayback();if(playing)frames.push({t:elapsed,pose:clone(pose)});frames=frames.slice(-18000);lastFrame=now;}
  }requestAnimationFrame(tick);
 }requestAnimationFrame(tick);
-async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Session-Token':token}:{},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
+async function api(path,body,retry=true){if(!token&&path!=='/api/session')token=(await api('/api/session')).token;const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Session-Token':token||'',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});if(r.status===403&&retry&&path!=='/api/session'){token=null;return api(path,body,false);}const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
+
 async function globalStop(){stopPreview('Stopped rehearsal; requesting hardware Stop if connected');try{if(token&&snapshot?.usb==='connected'){await api('/api/action',{action:'stop'});receipt('Stop requested from ESP32 · verify the rig has stopped');}else receipt('Preview stopped · no connected ESP32');}catch{receipt("Couldn't deliver Stop: USB bridge unavailable. Use the physical stop or power off the rig if it is moving.",true);}}
 $('global-stop').onclick=globalStop;
 async function closeLive(){if($('live-panel').hidden)return;await globalStop();$('live-frame').removeAttribute('src');$('live-panel').hidden=true;document.querySelector('.preview-viewport').append($('camera-monitor'));}
 async function showWorkspace(next){
  if(!commitEditor())return;
- await closeLive();stopPreview('Workspace changed · simulation only');
+ saveView();await closeLive();stopPreview('Workspace changed · simulation only');
  if(next==='live'){workspace='remote';document.body.dataset.workspace='remote';$('live-panel').hidden=false;$('live-frame').src='/live.html';}
  else {
   workspace=next;
-  if(next!=='remote'&&next!==docMode){persist();key=next==='sequence'?'open-gimbal-route-v1':'open-gimbal-shot-v1';docMode=next;try{doc=validate(JSON.parse(localStorage.getItem(key)||JSON.stringify(blank())));}catch{doc=blank();receipt('Saved workspace could not be loaded. Import a backup to recover it.',true);}doc.rig={...rigDefaults,baseMode:next==='sequence'?'keyed':'follow',...doc.rig};if(doc.rig.autoTiming===undefined){doc.rig.autoTiming=true;doc.rig.direction='forward';if(next==='sequence')doc.rig.baseMode='keyed';}selected=null;elapsed=0;history=[];}
-  document.body.dataset.workspace=next;
+  if(['plan','sequence'].includes(next)&&next!==docMode){persist();key=next==='sequence'?'open-gimbal-route-v1':'open-gimbal-shot-v1';docMode=next;corruptDraft=false;try{doc=store.load(key,validate)||blank();}catch{corruptDraft=true;doc=blank();receipt('Saved workspace could not be loaded. Import a backup to recover it.',true);}doc.rig={...rigDefaults,baseMode:next==='sequence'?'keyed':'follow',...doc.rig};if(doc.rig.autoTiming===undefined){doc.rig.autoTiming=true;doc.rig.direction='forward';if(next==='sequence')doc.rig.baseMode='keyed';}selected=null;elapsed=0;history=[];}
+  document.body.dataset.workspace=next;if(['plan','sequence'].includes(next))restoreView();
  }
- $('plan-tab').classList.toggle('active',workspace==='plan');$('remote-tab').classList.toggle('active',workspace==='remote');$('sequence-tab').classList.toggle('active',workspace==='sequence');
+ $('plan-tab').classList.toggle('active',workspace==='plan');$('remote-tab').classList.toggle('active',workspace==='remote');$('sequence-tab').classList.toggle('active',workspace==='cameraman');cameraman?.activate(workspace==='cameraman');
  document.querySelector('.preview-viewport').append($('camera-monitor'));if(next==='live')$('live-panel').append($('camera-monitor'));
- render();if(doc.rig.autoTiming!==false&&motionPlan(doc)?.requiredScale>1.001)change('Adjusted route timing',()=>{});
+ render();if(next==='sequence')receipt('Editing the preserved route draft · Posed Path returns to your other shot.');if(doc.rig.autoTiming!==false&&motionPlan(doc)?.requiredScale>1.001)change('Adjusted route timing',()=>{});
 }
-$('plan-tab').onclick=()=>showWorkspace('plan');$('remote-tab').onclick=()=>showWorkspace('remote');$('sequence-tab').onclick=()=>showWorkspace('sequence');$('live-tab').onclick=()=>showWorkspace('live');
+$('plan-tab').onclick=()=>showWorkspace('plan');$('remote-tab').onclick=()=>showWorkspace('remote');$('sequence-tab').onclick=()=>showWorkspace('cameraman');$('live-tab').onclick=()=>showWorkspace('live');
 const closeButton=document.createElement('button');closeButton.id='close-live';closeButton.textContent='Close live gimbal controls';closeButton.onclick=closeLive;$('live-panel').prepend(closeButton);
 function openSettings(section){$('drawer').hidden=false;keys.clear();aim={x:0,y:0};if(playing||returning)stopPreview('Simulation paused for settings');if(section)$(section).scrollIntoView({block:'start'});}
 $('settings').onclick=()=>{if($('drawer').hidden)openSettings();else $('drawer').hidden=true;};
 document.addEventListener('open-settings',e=>openSettings(e.detail));
 $('view-poses').onclick=()=>openSettings('pose-library');
-$('esp-status').onclick=()=>openSettings();$('gimbal-status').onclick=()=>openSettings();
+$('gimbal-status').onclick=()=>openSettings();
 $('manual-collapse').onclick=()=>{const collapsed=$('manual-overlay').classList.toggle('collapsed');$('manual-collapse').textContent=collapsed?'+':'−';$('manual-collapse').setAttribute('aria-label',collapsed?'Expand controls':'Collapse controls');};
 $('close-settings').onclick=()=>$('drawer').hidden=true;
-function setTransport(value){
- transport=value;$('wired').classList.toggle('active',value==='usb');$('wireless').classList.toggle('active',value==='wifi');$('wifi-address-label').hidden=value!=='wifi';
- $('transport-help').textContent=value==='usb'?'USB is supported through the local bridge. Open Live gimbal to connect.':'Wi-Fi is planned, not connected. The ESP32 needs network provisioning, authenticated control and a connection-loss stop before this transport can be enabled. USB remains available.';
- try{localStorage.setItem('open-gimbal-transport',value);}catch{}
-}
-$('wired').onclick=()=>setTransport('usb');$('wireless').onclick=()=>setTransport('wifi');$('open-live').onclick=()=>{$('drawer').hidden=true;showWorkspace('live');};
-try{setTransport(localStorage.getItem('open-gimbal-transport')||'usb');$('wifi-address').value=localStorage.getItem('open-gimbal-wifi')||'';}catch{}
-$('wifi-address').onchange=()=>{try{localStorage.setItem('open-gimbal-wifi',$('wifi-address').value);receipt('Saved proposed Wi-Fi address · not connected');}catch{receipt('Could not save address in this browser.',true);}};
+$('open-live').onclick=()=>{$('drawer').hidden=true;showWorkspace('live');};
 function download(name,value,type='application/json'){const url=URL.createObjectURL(new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('export').onclick=()=>{if(commitEditor()){download('gimbal-shot.json',doc);receipt('Shot export prepared · check browser downloads');}};
 $('import').onclick=()=>{if(commitEditor())$('import-file').click();};
-$('import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>100000)throw Error('Shot file is too large; use a JSON export under 100 KB.');const imported=validate(JSON.parse(await f.text()));change('Imported '+imported.name,()=>{doc=imported;selected=null;elapsed=0;});}catch(e){receipt("Couldn't import shot: "+e.message+' Existing shot kept.',true);}finally{e.target.value='';}};
-function logs(){return '== environment ==\n'+JSON.stringify({version:'studio-1',time:new Date().toISOString(),browser:navigator.userAgent,workspace,transport})+'\n== overview ==\n'+JSON.stringify({hardware:snapshot,simulation:{referenced,playing,elapsed,pose},shot:doc.name})+'\n== stats ==\n'+JSON.stringify({points:doc.points.length,captureFrames:frames.length})+'\n== log ==\n'+events.map(e=>e.time+' '+e.message).join('\n');}
+$('import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>100000)throw Error('Shot file is too large; use a JSON export under 100 KB.');const imported=validate(JSON.parse(await f.text()));if(corruptDraft){localStorage.setItem(key+'-before-recovery',localStorage.getItem(key));corruptDraft=false;}change('Imported '+imported.name,()=>{doc=imported;selected=null;elapsed=0;});}catch(e){receipt("Couldn't import shot: "+e.message+' Existing shot kept.',true);}finally{e.target.value='';}};
+function logs(){return '== environment ==\n'+JSON.stringify({version:'studio-1',time:new Date().toISOString(),browser:navigator.userAgent,workspace,transport:snapshot?.transport||transport})+'\n== overview ==\n'+JSON.stringify({hardware:snapshot,simulation:{referenced,playing,elapsed,pose},shot:doc.name})+'\n== stats ==\n'+JSON.stringify({points:doc.points.length,captureFrames:frames.length})+'\n== log ==\n'+events.map(e=>e.time+' '+e.message).join('\n');}
 $('copy-logs').onclick=async()=>{try{await navigator.clipboard.writeText(logs());receipt('Logs copied to clipboard');}catch{receipt("Couldn't copy logs: clipboard unavailable. Use Download logs.",true);}};
 $('download-logs').onclick=()=>download('gimbal-diagnostics.txt',logs(),'text/plain');
 $('save-capture').onclick=()=>{download('gimbal-rehearsal-capture.json',{version:1,kind:'simulation',shot:captureShot||doc,frames,events});receipt('Rehearsal capture prepared · simulated data only');};
 mountFeedback({api,receipt,icon,logs});
 $('refresh-notes').onclick=async()=>{try{const notes=await api('/api/feedback');$('notes-list').replaceChildren();for(const n of notes){const row=document.createElement('div');row.className='note-row';row.textContent=n.status+' · '+n.text;const b=document.createElement('button');b.textContent=n.status==='done'?'Reopen':'Mark done';b.onclick=async()=>{try{await api('/api/feedback',{...n,status:n.status==='done'?'open':'done'});$('refresh-notes').click();}catch(e){receipt(e.message,true);}};row.append(b);$('notes-list').append(row);}if(!notes.length)$('notes-list').textContent='No feedback yet. Use Note to mark an element.';}catch{receipt("Couldn't read notes: restart the updated bridge, then retry.",true);}};
-async function poll(){try{if(!token)token=(await api('/api/session')).token;snapshot=await api('/api/state');const connected=snapshot.usb==='connected',fresh=snapshot.board_age!==null&&snapshot.board_age<3,gimbal=connected&&fresh?(snapshot.board?.gimbal||'unknown'):'unknown';$('esp-status').textContent='ESP32 · '+(connected?'USB':snapshot.usb);$('esp-status').dataset.state=connected?'live':'off';$('gimbal-status').textContent='Gimbal · '+gimbal;$('gimbal-status').dataset.state=gimbal==='connected'?'live':'off';$('gimbal-status').title='ESP32 reports '+gimbal+'. Signal strength is not available from this bridge.';}catch{$('esp-status').textContent='ESP32 · offline';$('esp-status').dataset.state='off';$('gimbal-status').textContent='Gimbal · unknown';$('gimbal-status').dataset.state='off';}setTimeout(poll,1000);}
+async function poll(){try{if(!token)token=(await api('/api/session')).token;snapshot=await api('/api/state');const connected=snapshot.usb==='connected',fresh=snapshot.board_age!==null&&snapshot.board_age<3,gimbal=connected&&fresh?(snapshot.board?.gimbal||'unknown'):'unknown';$('esp-status').textContent='ESP32 · '+(connected?(snapshot.transport==='wifi'?'Wi-Fi':'USB'):snapshot.usb);$('esp-status').dataset.state=connected?'live':'off';$('gimbal-status').textContent='Gimbal · '+gimbal;$('gimbal-status').dataset.state=gimbal==='connected'?'live':'off';$('gimbal-status').title='ESP32 reports '+gimbal+'. Signal strength is not available from this bridge.';}catch{$('esp-status').textContent='ESP32 · offline';$('esp-status').dataset.state='off';$('gimbal-status').textContent='Gimbal · unknown';$('gimbal-status').dataset.state='off';}setTimeout(poll,1000);}
 doc.rig={...rigDefaults,...doc.rig};if(doc.rig.autoTiming===undefined){doc.rig.autoTiming=true;doc.rig.direction='forward';}
 independentTracks(doc);
 document.body.dataset.workspace='plan';
@@ -245,4 +245,17 @@ try {
 }catch{receipt('Some saved editor or capture data could not be restored. The shot itself is still available.',true);}
 setInterval(()=>{if(playing&&captureShot)try{localStorage.setItem('open-gimbal-capture',JSON.stringify({version:1,kind:'simulation',shot:captureShot,frames}));}catch{}},1000);
 mountCameraMonitor();
+mountTelemetry({getPose:()=>pose});
+mountConnections({api,openSettings,openLive:()=>showWorkspace('live'),getSnapshot:()=>snapshot});
+cameraman=mountCameraman({getPose:()=>pose,getRig:()=>doc.rig,onPose:p=>{pose=p;renderPose();}});
+const recovery=document.createElement('section');recovery.innerHTML='<div class="panel-label">Draft recovery</div><div class="tools"><button id="recover-shot" title="Restore the previous saved revision; preserve the current raw data separately">Recover previous save</button><button id="export-raw" title="Download the original stored draft, including invalid data">Export stored draft</button><button id="legacy-route" title="Open the preserved Sequenced Route draft without replacing Posed Path">Open saved route</button></div>';$('pose-library').append(recovery);
+$('legacy-route').onclick=()=>{showWorkspace('sequence');$('drawer').hidden=true;};
+$('export-raw').onclick=()=>download('stored-draft.json',localStorage.getItem(key)||'{}');
+$('recover-shot').onclick=()=>{if(playing)return;try{const recovered=store.recover(key,validate);doc=recovered;corruptDraft=false;selected=null;elapsed=0;pose=sample(doc,0).pose;history=[];render();toast('Previous save recovered');receipt('Recovered previous save. Original data retained in browser storage.');}catch(e){receipt(e.message,true);}};
+function saveView(){if(workspace==='cameraman')return;try{store.view(key,{elapsed,selected,home,referenced,pose,route:routeView.getState(),graphs:graphView.getState(),manualCollapsed:$('manual-overlay').classList.contains('collapsed')});}catch{}}
+function restoreView(){independentTracks(doc);try{const v=store.view(key);if(v){elapsed=Math.max(0,Math.min(total(doc),Number(v.elapsed)||0));selected=[...doc.points,...doc.gimbalPoints].some(p=>p.id===v.selected)?v.selected:null;const validPose=p=>p&&['x','y','heading','pan','tilt'].every(k=>Number.isFinite(p[k]));home=validPose(v.home)?v.home:null;pose=validPose(v.pose)?v.pose:sample(doc,elapsed).pose;referenced=!!v.referenced;routeView.setState(v.route);graphView.setState(v.graphs);onionSpacing=routeView.getState().onionSpacing;for(const [id,value] of [['view-onion',v.route?.onion],['view-follow',v.route?.following]]){$(id).setAttribute('aria-pressed',String(!!value));$(id).classList.toggle('active',!!value);}for(const [id,value] of [['onion-before',v.route?.onionBefore],['onion-after',v.route?.onionAfter]])if(Number.isFinite(value))$(id).value=value;if(!!v.manualCollapsed!==$('manual-overlay').classList.contains('collapsed'))$('manual-collapse').click();render();}}catch{}}
+restoreView();
+setInterval(saveView,1000);window.addEventListener('pagehide',saveView);
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;if(e.target===$('map')&&['Delete','Backspace'].includes(e.key)){e.preventDefault();deletePose(selected);}});
+
 poll();

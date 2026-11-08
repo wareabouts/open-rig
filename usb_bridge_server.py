@@ -12,6 +12,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from rig_network import RigSocket, discover, provision
 from feedback_store import read_notes, save_note
 from video_receiver import VideoReceiver, local_addresses
 
@@ -30,6 +31,7 @@ def usb_ports():
 class Bridge:
     def __init__(self):
         self.lock = threading.RLock()
+        self.transport = "usb"
         self.port = None
         self.port_path = ""
         self.usb = "disconnected"
@@ -59,18 +61,18 @@ class Bridge:
     def snapshot(self):
         with self.lock:
             age = time.monotonic() - self.updated if self.updated else None
-            return {"usb": self.usb, "port": self.port_path, "error": self.error,
+            return {"transport": self.transport, "usb": self.usb, "port": self.port_path, "error": self.error,
                     "board": self.board.copy(), "board_age": age,
                     "events": list(self.events), "ports": usb_ports(), "journal": str(self.journal)}
 
     def _write(self, command):
         if self.port is None:
-            raise ValueError("ESP32 USB is disconnected. Choose its port and click Connect ESP32.")
+            raise ValueError("ESP32 is disconnected. Open the ESP32 status chip and connect a rig.")
         try:
             self.port.write((command + "\n").encode("ascii"))
         except (serial.SerialException, serial.SerialTimeoutException, OSError) as exc:
             self._lost(str(exc))
-            raise ValueError("USB communication failed. Reconnect the cable and click Connect ESP32.") from exc
+            raise ValueError("Rig communication failed. Open the ESP32 chip and reconnect the selected transport.") from exc
 
     def _lost(self, detail):
         if self.hold:
@@ -81,7 +83,7 @@ class Bridge:
             old.close()
         self.usb = "error"
         self.board = {}
-        self.error = "USB connection lost. Reconnect the ESP32 cable, then click Connect ESP32. If the gimbal keeps moving, power it off."
+        self.error = ("Wi-Fi connection lost. Check that the rig and laptop are on the same network, then reconnect from the ESP32 chip." if self.transport == "wifi" else "USB connection lost. Reconnect the ESP32 cable, then connect from the ESP32 chip.") + " If the gimbal keeps moving, power it off."
         self.event("USB connection lost: " + detail)
 
     def connect(self, path):
@@ -101,6 +103,7 @@ class Bridge:
                 self.usb = "error"
                 self.error = "Cannot open USB. Close Arduino Serial Monitor or other serial tools, then retry Connect ESP32."
                 raise ValueError(self.error) from exc
+            self.transport = "usb"
             self.port = port
             self.port_path = path
             self.usb = "connecting"
@@ -109,6 +112,25 @@ class Bridge:
             self.updated = 0
             self.browser_seen = 0
             self.event("USB opened; checking ESP32 firmware.")
+            threading.Thread(target=self._read, args=(port,), daemon=True).start()
+            self._write("HELLO")
+
+    def connect_wifi(self, host, identity):
+        with self.lock:
+            if self.port:
+                raise ValueError("Disconnect the current rig before changing transport.")
+            try:
+                port = RigSocket(host, identity)
+            except (OSError, ValueError) as exc:
+                raise ValueError("Wi-Fi connection failed. Check the rig address, USB pairing, same network and Local Network permission. " + str(exc)) from exc
+            self.transport = "wifi"
+            self.port = port
+            self.port_path = host
+            self.usb = "connecting"
+            self.error = ""
+            self.board = {}
+            self.updated = self.browser_seen = 0
+            self.event("Authenticated Wi-Fi connection; checking firmware status.")
             threading.Thread(target=self._read, args=(port,), daemon=True).start()
             self._write("HELLO")
 
@@ -134,14 +156,14 @@ class Bridge:
                         message = json.loads(line[start:])
                     except (ValueError, UnicodeError):
                         continue
-                    if message.get("protocol") not in (1, 2, 3) or "gimbal" not in message:
+                    if not isinstance(message, dict) or message.get("protocol") not in (1, 2, 3) or "gimbal" not in message:
                         continue
                     with self.lock:
                         if self.port is not port:
                             return
                         previous = self.board
                         if self.usb != "connected":
-                            self.event("ESP32 connected over USB.")
+                            self.event("ESP32 connected over " + self.transport + ".")
                         self.usb = "connected"
                         self.error = ""
                         self.board = message
@@ -302,13 +324,15 @@ def make_handler(bridge, token, port_number, video=None):
         def log_message(self, *_):
             pass
 
-        def respond(self, status, body, kind="application/json"):
+        def respond(self, status, body, kind="application/json", headers=None):
             content = json.dumps(body).encode() if kind == "application/json" else body
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(content)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in (headers or {}).items():
+                self.send_header(name,str(value))
             self.end_headers()
             self.wfile.write(content)
 
@@ -329,9 +353,13 @@ def make_handler(bridge, token, port_number, video=None):
                 if path == "/api/video/addresses":
                     return self.respond(200, {"addresses": local_addresses()})
                 if path == "/api/video/frame":
-                    frame = video.latest()
-                    return self.respond(200 if frame else 204, frame, "image/jpeg")
+                    frame, number, age_ms = video.preview_frame()
+                    return self.respond(200 if frame else 204, frame, "image/jpeg", {"X-Frame-Number":number,"X-Frame-Age-Ms":age_ms})
                 return self.respond(404, {"error": "Unknown video request."})
+            if path == "/api/rigs":
+                if self.headers.get("X-Session-Token") != token:
+                    return self.respond(403, {"error":"Renew the connection session and retry."})
+                return self.respond(200, discover())
             if path == "/api/state":
                 return self.respond(200, bridge.snapshot())
             if path == "/api/session":
@@ -341,7 +369,7 @@ def make_handler(bridge, token, port_number, video=None):
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                       "/style.css": ("style.css", "text/css; charset=utf-8")}
-            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js"):
+            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js"):
                 assets["/" + name] = (name, "text/javascript; charset=utf-8")
             for name in ("studio.css", "tokens.css"):
                 assets["/" + name] = (name, "text/css; charset=utf-8")
@@ -376,6 +404,10 @@ def make_handler(bridge, token, port_number, video=None):
                     raise ValueError("Unknown video action.")
                 if self.path == "/api/feedback":
                     save_note(payload)
+                elif self.path == "/api/provision_wifi":
+                    return self.respond(200, provision(bridge,payload.get("ssid"),payload.get("password")))
+                elif self.path == "/api/connect_wifi":
+                    bridge.connect_wifi(payload.get("host"),payload.get("id"))
                 elif self.path == "/api/connect_usb":
                     bridge.connect(payload.get("port", ""))
                 elif self.path == "/api/disconnect_usb":

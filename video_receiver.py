@@ -168,6 +168,11 @@ class VideoReceiver:
                 if self.process is proc:
                     self.error = self.error or 'Stream ended or could not decode. Click Start / retry, then restart the phone stream. Use SRT and H.264; check the destination, stream passphrase and same Wi-Fi.'
 
+    def preview_frame(self):
+        with self.lock:
+            age = max(0, time.monotonic() - self.updated) if self.updated else 0
+            return (self.frame if self.frame and age <= 2 else b'', self.frames, round(age*1000))
+
     def latest(self):
         with self.lock:
             if not self.frame or time.monotonic() - self.updated > 2:

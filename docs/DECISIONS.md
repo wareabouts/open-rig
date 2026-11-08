@@ -42,3 +42,14 @@ These describe the existing implementation, not separate user approvals.
 When a choice is settled, add its source, rationale and consequences here. Mark proposals as open until confirmed. When a decision changes, keep the old entry and link its replacement rather than erase the history. Use a separate architecture decision record under `docs/adr/` for a costly architectural trade-off that needs more explanation.
 
 The [roadmap](ROADMAP.md) records proposed delivery order. [APP.md](APP.md) records implemented behavior and validation. Local in-app feedback is intake, not the sole durable record of accepted work.
+
+## Planning closeout and local Wi-Fi, 2026-11-08
+
+Source: Alex asked to finish the proposed Tier 1 batch, prepare Tier 2, replace the Sequenced Route tab with a near-MVP Shitty Cameraman tab, and connect the ESP32 through the existing network.
+
+- Shitty Cameraman takes the third tab. Relative steps are available in Posed Path's Poses drawer; the old route draft remains accessible through Open saved route. Relative steps still resolve to poses when added. This settles the tab replacement, not symbolic route semantics.
+- ESP32 station mode preserves the laptop/phone network for video. The laptop bridge owns discovery and authenticated transport; the browser remains a loopback portal. USB provisions a per-device key and Wi-Fi credentials. See NETWORK.md for the wire contract and hardware validation limits.
+- Subject following begins as a video-patch tracker and simulated gimbal output. It does not identify people, infer subject distance, command the base or send tracking motion to hardware. Physical following retains the Tier 2–5 gates.
+- Saved view/Home state is a simulation convenience. It must never restore a physical reference after a reboot. TELEMETRY.md defines the preparation contract and bench evidence needed before teaching.
+
+The remaining general base-compensation solver and symbolic route editing are follow-up planner work, not part of this closeout batch. End-to-end video latency and CPU measurements await an active phone stream; displayed local delivery timings do not substitute for them.

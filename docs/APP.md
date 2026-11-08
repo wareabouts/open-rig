@@ -285,3 +285,9 @@ The ground grid has a circular radial opacity mask in world space, enclosing the
 Gimbal limit issues now identify the affected gimbal key. The existing Auto travel direction compares forward and reverse base solutions against geometric/joint violations. A general base-compensation solver is not implemented: it must preserve differential-drive constraints and distinguish speed violations from unreachable angles. Timing dilation cannot fix an unreachable target or joint range. These cases remain visible in Motion issues with recovery guidance.
 
 Validation: 54 Node tests cover migration, independent sampling and timing, capture/delete scope, joint-limit attribution, home transforms, shared timing dilation, constrained XYZ gizmo drags, top-view height, cancellation, radial compositing and existing planner behavior. Browser checks verified gizmo height movement, independent numeric retiming, gimbal-only capture and Undo. Test edits were undone. Desktop and 390×844 viewport layouts were checked; the viewport override was reset. This was not a physical touch-device test. Hardware control was not exercised.
+
+## Compact timeline controls
+
+Each track has a labeled chevron to collapse its controls and graph. Collapse preferences persist locally across reloads and do not change the shot. The remaining expanded graph uses the available editor height; collapsing both gives more room to the route preview. Time and Value retain inline text labels and units. Capture, select-all, timing scale, easing, apply and frame actions use icons with accessible names and hover help. Playback, return-to-start, route framing and Settings also use icons; the global Stop retains its text label.
+
+Verified collapse/expand independently, persistence after reload, and desktop/narrow layouts in the in-app browser. No shot edits or hardware commands were required. The existing 54 planner checks pass.

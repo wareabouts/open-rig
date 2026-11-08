@@ -67,3 +67,25 @@ body[data-workspace=remote] .onion-tools{display:none}
 
 .track-editor #aim-description{flex-basis:auto;flex:1;min-width:200px}
 .track-editor #aim-controls{align-items:center}
+/* Compact track headers and inline numeric fields. */
+.track-toggle{display:inline-flex;align-items:center;gap:5px;background:transparent;border-color:transparent;white-space:nowrap}
+.track-toggle .icon{width:10px;height:10px;transform:rotate(90deg)}
+.track-editor.collapsed .track-toggle .icon{transform:none}
+.track-editor .channel-group>span{display:none}
+.track-editor .channel-group{border:0;padding:0}
+.track-editor .graph-tools{gap:4px}
+.track-editor .icon-button,.icon-button{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:26px;padding:5px}
+.track-editor .icon-button .icon{width:13px;height:13px;pointer-events:none}
+.track-editor .key-fields{gap:8px;min-height:29px;padding-top:3px}
+.track-editor .key-fields label{display:flex;align-items:center;gap:5px;width:auto;white-space:nowrap;margin:0}
+.track-editor .key-fields input{width:76px;min-width:0}
+.track-editor{min-height:0}
+.track-editor.collapsed>:not(.graph-tools),.track-editor.collapsed .graph-tools>:not(.track-toggle){display:none!important}
+.track-editor.collapsed{padding:0;min-height:28px}
+#graph-editor{gap:4px}
+@media(max-width:760px){.track-editor .key-fields{flex-wrap:wrap;overflow:visible;gap:5px}.track-editor .key-fields input{width:62px}.track-editor [data-local-id=key-label]{min-width:65px}.transport .icon-button{flex:none;min-width:32px}.transport .icon-button .icon{display:block}#graph-editor{min-height:0}}
+.track-editor:not(.collapsed){flex:1}
+.track-editor:not(.collapsed) .graph-wrap{flex:1;height:auto}
+body:not([data-workspace=remote]) .planner:has(.track-editor.collapsed):not(:has(.track-editor:not(.collapsed))){grid-template-rows:minmax(280px,1fr) 8px auto}
+@media(max-width:760px){.track-editor:not(.collapsed){flex:none}.track-editor:not(.collapsed) .graph-wrap{height:110px;flex:none}}
+@media(max-width:760px){.track-editor .channel-groups{flex:1 0 calc(100% - 90px);min-width:0}.track-editor .graph-tools{row-gap:5px}}

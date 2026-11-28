@@ -69,3 +69,16 @@ Passing these observations cannot establish stepper operation, torque, coil curr
 20 V suitability, buck regulation, voltage drop/current capacity under motor load,
 electrical waveforms, stopping behavior or absolute angular accuracy. These require
 the separate powered bench sequence and appropriate measurements.
+
+## V2 button/display correction
+
+The V1 full-frame transfer blocked button polling long enough to miss an 80 ms
+press. V2 polls between OLED chunks, debounces for 15 ms, requests redraw on contact
+changes and transfers only changed buffer sections. The OLED is rotated 180 degrees
+for the installed mounting. The completed screen stays visible after logging ends.
+Native timing tests exercise the actual transfer and debounce functions with 50 kHz
+bus timing: 30/80 ms presses register, 5 ms bounce does not.
+
+For just the display and three-press retest, run the recorder with `--button-only`.
+This skips encoder exercise stages by design. Completion of that short run does
+not mean encoder/cable tests were repeated. The original full run remains intact.

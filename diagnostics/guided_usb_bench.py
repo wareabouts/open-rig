@@ -67,7 +67,7 @@ def save_summary(path,records):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port');parser.add_argument('--replay',type=Path)
+    parser.add_argument('--button-only',action='store_true');parser.add_argument('--port');parser.add_argument('--replay',type=Path)
     args=parser.parse_args()
     if args.replay:
         records=[json.loads(line)['device'] for line in args.replay.read_text().splitlines() if 'device' in json.loads(line)]
@@ -100,8 +100,8 @@ def main():
                     log.write(json.dumps(entry)+'\n')
                     if data.get('type')=='boot':
                         print(text,flush=True)
-                        if data.get('firmware')=='usb-guided-v1':
-                            log.flush();os.fsync(log.fileno());port.write(b'HG');started=True
+                        if data.get('firmware')=='usb-guided-v2':
+                            log.flush();os.fsync(log.fileno());port.write(b'HB' if args.button_only else b'HG');started=True
                     if data.get('type') in ('stage_start','stage_end','button_progress','advance_rejected','logger_lost','complete'):
                         print(text,flush=True);save_summary(folder/'summary.json',records)
                     if data.get('type')=='complete':complete_at=time.monotonic()

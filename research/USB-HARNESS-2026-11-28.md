@@ -26,3 +26,16 @@ bounce is rejected. Physical button retest remains to be observed.
 
 No powered motor, driver-current, 20 V supply, voltage-drop, load, stopping or
 motor-interference conclusions can be drawn from this USB run.
+
+## Follow-up confirmed
+
+The operator confirmed the V2 button presses and display updates worked well.
+The short retest `runs/usb-guided-20261128-141041` completed with four accepted
+presses and one boot. Dark bands in the OLED photograph were a camera shutter
+artifact, not missing pixels. For subsequent firmware, use padded, larger headings
+and fewer words per screen. Tabletop direction labels are not mounting calibration.
+
+The next diagnostic is `firmware/powered_guided_bench`: offline flash logging,
+explicit per-step physical button starts, lifted-wheel motor bursts, and retained
+logs for USB collection after removing battery power. Prior power/driver checks
+were confirmed by the operator; this change does not alter driver current settings.

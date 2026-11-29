@@ -3,7 +3,9 @@
 This is a separate sketch for the November 28 harness. It does not change driver
 current or microstep settings. The operator has confirmed prior power/driver checks.
 Keep both driven wheels securely lifted for the entire sequence. No camera payload
-or floor driving is included. The illuminated button LED remains disconnected.
+or floor driving is included. The tested transistor-driven button LED may remain connected to the regulated
+5 V supply, with its additional 1 kΩ series resistor. GPIO25 holds it OFF throughout
+this motor diagnostic; follow the OLED instructions.
 
 ## Operator flow
 
@@ -35,7 +37,7 @@ physical power disconnect or proof of actual stopping distance.
 
 Left STEP16 / DIR2 / active-low ENABLE17; right STEP27 / DIR12 / ENABLE26.
 OLED and left AS5600 SDA15/SCL4; right AS5600 SDA13/SCL14. Both buses 50 kHz.
-Button C32 LOW, NO33 INPUT_PULLUP. LED25 is an input with the LED lead disconnected.
+Button C32 LOW, NO33 INPUT_PULLUP. LED25 is an output held LOW, keeping the transistor-driven LED off.
 Drivers are disabled in setup and between all steps. Reset-time levels still depend
 on the physical wiring/pull-ups; firmware cannot control boot strapping intervals.
 

@@ -5,7 +5,7 @@
 #include <LittleFS.h>
 #include <esp_system.h>
 #include "MotionPlan.h"
-// November 28 wiring. Button LED stays disconnected. Wheels MUST be lifted.
+// November 28 wiring. Button LED stays OFF during this diagnostic. Wheels MUST be lifted.
 // Flash is never automatically formatted; setup is performed over USB.
 constexpr int STEP[2]={16,27},DIR[2]={2,12},ENABLE[2]={17,26};
 TwoWire buses[2]={TwoWire(0),TwoWire(1)};
@@ -163,7 +163,7 @@ void command(String cmd){
 }
 void setup(){
  for(int i=0;i<2;i++){digitalWrite(ENABLE[i],HIGH);pinMode(ENABLE[i],OUTPUT);digitalWrite(STEP[i],LOW);pinMode(STEP[i],OUTPUT);digitalWrite(DIR[i],LOW);pinMode(DIR[i],OUTPUT);}disableMotors();
- digitalWrite(32,LOW);pinMode(32,OUTPUT);pinMode(33,INPUT_PULLUP);pinMode(25,INPUT);
+ digitalWrite(32,LOW);pinMode(32,OUTPUT);pinMode(33,INPUT_PULLUP);digitalWrite(25,LOW);pinMode(25,OUTPUT);
  Serial.begin(115200);bootId=esp_random();
  busReady[0]=buses[0].begin(15,4,50000);busReady[1]=buses[1].begin(13,14,50000);for(auto &b:buses)b.setTimeOut(5);
  if(busReady[0])for(uint8_t a:{uint8_t(0x3c),uint8_t(0x3d)}){buses[0].beginTransmission(a);if(!buses[0].endTransmission()){displayAddress=a;break;}}

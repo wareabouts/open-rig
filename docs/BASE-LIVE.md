@@ -18,9 +18,9 @@ from behind, facing forward between the two driven legs:
 
 OLED shares right encoder bus 15/4, rotation 180 degrees. Button C32 LOW / NO33
 pull-up, transistor LED25; extra LED-series resistor retained with regulated 5 V.
-Hold the physical button one second and release to arm; any press while armed
-stops/disarms. A held stop press cannot re-arm on release. Both encoders, timer
-and a recent controller heartbeat are required for arming. LED on means armed.
+Click Enable driving in the app to arm without movement. The physical hold
+remains an optional shortcut; any press while armed stops/disarms. A held stop press cannot re-arm on release. Both encoders, timer
+OLED and a recent controller heartbeat are required for arming. LED on means armed.
 
 ## Operator flow
 
@@ -30,24 +30,25 @@ and a recent controller heartbeat are required for arming. LED on means armed.
 2. Disconnect USB transport and cable before restoring battery/buck power.
    Laptop/phone stay on the same network. Search/select the paired rig, or use
    its OLED IP and rig ID in manual connection settings.
-3. Switch the existing controls to Live base, open Wheel directions in Settings, and lift both wheels. Hold/release the physical button to arm.
+3. Switch the existing controls to Live base, open Wheel directions in Settings, and lift both wheels. Click Enable wheel checks.
    Hold each wheel's forward test. Check actual side and forward rotation.
-4. If needed, Stop/disarm, flip that side's forward DIR choice, Apply directions,
-   re-arm and repeat. Once both are verified, disarm, tick both confirmations,
-   and Confirm both checked. Confirmation and directions are RAM-only and reset
-   at reboot; repeat after each power cycle for this bench build.
-5. Disarm before lowering onto a clear floor. Re-arm. Hold direction buttons or
-   focus Use WASD and hold keys. Release stops commands immediately. Speed is
+4. If needed, flip that side's forward DIR choice and Apply directions. This
+   stops the rig before saving. Enable wheel checks and repeat. Once both are
+   verified, tick both confirmations and Confirm both checked. Confirmation
+   also stops and saves in one action. Directions and confirmation persist in
+   NVS across power cycles; repeat checks after rewiring or mechanical changes.
+5. Stop before lowering onto a clear floor. Click Enable driving. Hold direction
+   buttons or WASD. Release stops commands immediately. Speed is
    capped at 200 STEP pulses/s per wheel; single-wheel tests use 100 pulses/s.
    Rates are not m/s or calibrated wheel rotation. Initial limit is for checking
    signs, steering and communications, not a high-speed performance characterization.
 
 ## Execution and stop behavior
 
-DriveLease.h enforces a random physical-arm nonce, strictly increasing hold IDs,
+DriveLease.h enforces a random arm nonce, strictly increasing hold IDs,
 per-hold update sequences, 400 ms update expiry and per-mode rate limits. Stale
-commands cannot revive a released hold or cross a re-arm boundary. No API arms
-motors. BSTART is followed by B updates; it produces no movement by itself.
+commands cannot revive a released hold or cross a re-arm boundary. The authenticated enable API requires a current one-use enable ticket.
+Stop invalidates that ticket, so a delayed enable cannot undo a later Stop. BSTART is followed by B updates; it produces no movement by itself.
 BEND immediately zeroes outputs while preserving arm state. STOP disarms.
 
 The hardware timer runs a 50 µs pulse tick with separate wheel accumulators and
@@ -61,7 +62,7 @@ Both AS5600 channels read at approximately 20 Hz / 50 kHz I2C. Invalid magnet/re
 status or stale sensors blocks/stops motion. These are validity checks, not
 closed-loop stall/slip detection. Raw counts unwrap by shortest delta; no measured
 world pose is claimed. OLED transfers happen only outside active holds. Network
-loss, heartbeat expiry (800 ms), Stop or control expiry requires re-arming.
+loss, heartbeat expiry (800 ms), Stop or control expiry requires clicking Enable driving again.
 
 The bridge journals reported encoder counts, target/current rate status and hold
 lifecycle in runs/*-usb-web.jsonl. Data are live laptop journals, not offline flash
@@ -81,7 +82,7 @@ ESP32 partition layout is retained, unlike the larger combined gimbal build.
 
 Base reports protocol 3, firmware base-remote-v1, gimbal unavailable and base true.
 BSTART arm hold mode (1 drive / 2 left / 3 right), B arm hold seq left right,
-BEND arm hold; BCONFIG leftForwardHigh rightForwardHigh confirmed only disarmed.
+BEND arm hold; BENABLE enable_id enables controls without moving; BCONFIG leftForwardHigh rightForwardHigh confirmed only disarmed.
 HELLO, HEARTBEAT, STOP, DISCONNECT and USB WIFI provisioning retain bridge semantics.
 Raw motor commands are accepted only from the authenticated Wi-Fi owner or USB
 when no network owner exists. USB STOP remains available regardless of ownership.
@@ -116,3 +117,9 @@ checks bypassed that branch. `node --test tests/base-live.test.mjs` reproduces t
 actual module's hold/update path with a fake transport, checks forward/turn
 rates and release/mode-change stopping, and exercises the studio keyboard
 handler with slider and text-field focus. No real movement is sent by these tests.
+
+Build app-enable-v3 adds on_screen_enable and enable_id telemetry. The bridge
+configuration action sends STOP before BCONFIG, and saves the combined direction
+and confirmation bits in one NVS value. Startup always remains stopped.
+
+USB verification on November 28: app-enable-v3 accepted an enable command without motion, rejected its old enable ticket after Stop, and preserved the operator-confirmed LOW/LOW wheel directions across reset. Restart remained stopped. OLED status was healthy throughout. Evidence: `runs/app-enable-20261128.jsonl`.

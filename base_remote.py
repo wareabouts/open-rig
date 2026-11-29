@@ -38,16 +38,25 @@ class BaseRemote:
             now=time.monotonic()
             if b.usb!='connected' or b.board.get('firmware')!='base-remote-v1' or now-b.updated>.5:
                 self.end();raise ValueError('Connect the rig with base remote firmware and wait for fresh status.')
+            if kind=='enable':
+                if not b.board.get('on_screen_enable'):
+                    raise ValueError('Upload the updated firmware over USB to enable driving from the app.')
+                if not b.board.get('status_fresh') or now-b.browser_seen>1:
+                    raise ValueError('Reconnect the rig and wait for healthy encoder feedback.')
+                if type(data.get('enable_id')) is not int or data['enable_id']!=b.board.get('enable_id'):
+                    raise ValueError('Stop state changed. Click Enable driving again.')
+                if not b.board.get('armed'):
+                    b._write(f"BENABLE {data['enable_id']}")
+                return
             if kind=='configure':
-                if self.hold or b.board.get('armed'):
-                    raise ValueError('Press Stop to disarm before changing wheel directions.')
                 if any(type(data.get(k)) is not bool for k in ('left','right','confirmed')):
                     raise ValueError('Choose both wheel directions and confirm only after testing them.')
+                self.end();b._write("STOP")
                 b._write(f"BCONFIG {int(data['left'])} {int(data['right'])} {int(data['confirmed'])}")
                 b.event('Base direction configuration requested; confirmed='+str(data['confirmed']))
                 return
             if not b.board.get('armed') or not b.board.get('status_fresh') or now-b.browser_seen>1:
-                self.end();raise ValueError('Release controls. With encoders connected, hold the rig button 1 second to arm.')
+                self.end();raise ValueError('Release controls. With encoders connected, click Enable driving.')
             if not isinstance(gesture,str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,64}',gesture) or gesture in self.closed:
                 raise ValueError('This hold ended. Release and press again.')
             if kind=='start':

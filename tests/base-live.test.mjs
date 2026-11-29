@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {webcrypto} from 'node:crypto';
 function fixture(){
  const elements=new Map();
- const el=()=>({value:'25',hidden:false,style:{},dataset:{},textContent:'',setAttribute(){},append(){},after(){},addEventListener(){},querySelector(){return get('child');},querySelectorAll(){return [];}});
+ const el=()=>({value:'25',hidden:false,style:{},dataset:{},textContent:'',setAttribute(){},append(){},prepend(){},after(){},addEventListener(){},querySelector(){return get('child');},querySelectorAll(){return [];}});
  const get=id=>{if(!elements.has(id))elements.set(id,el());return elements.get(id);};
  const calls=[],timers=[];
  const ctx=vm.createContext({document:{hidden:false,getElementById:get,createElement:el,querySelector:get,addEventListener(){}},window:{addEventListener(){}},crypto:webcrypto,setInterval:(fn,ms)=>timers.push({fn,ms}),console});

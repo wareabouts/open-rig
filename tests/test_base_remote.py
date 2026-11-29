@@ -33,11 +33,21 @@ class BaseRemoteTests(unittest.TestCase):
  def test_expired_hold_ends_and_cannot_restart_same_gesture(self):
   self.start();self.b.base_remote.hold['updated']-=1;self.b.base_remote.watchdog()
   with self.assertRaises(ValueError):self.start()
- def test_configure_requires_disarmed_and_bools(self):
+ def test_configure_stops_before_saving_directions(self):
   p=dict(kind='configure',left=False,right=True,confirmed=True)
-  with self.assertRaises(ValueError):self.b.base_remote.action(p)
-  self.b.board['armed']=False;self.b.base_remote.action(p)
+  self.b.base_remote.action(p)
+  writes=[c.args[0] for c in self.b.port.write.call_args_list]
+  self.assertEqual(writes[-2],b'STOP\n')
   self.assertEqual(self.b.port.write.call_args.args[0],b'BCONFIG 0 1 1\n')
+ def test_enable_requires_capability_health_and_current_ticket(self):
+  p=dict(kind='enable',enable_id=12)
+  with self.assertRaises(ValueError):self.b.base_remote.action(p)
+  self.b.board.update(armed=False,on_screen_enable=True,enable_id=12)
+  self.b.base_remote.action(p);self.assertEqual(self.b.port.write.call_args.args[0],b'BENABLE 12\n')
+  self.b.board['enable_id']=13
+  with self.assertRaises(ValueError):self.b.base_remote.action(p)
+  self.b.board.update(enable_id=12,status_fresh=False)
+  with self.assertRaises(ValueError):self.b.base_remote.action(p)
  def test_actual_firmware_lease_replay_bounds_and_timeout(self):
   header=pathlib.Path('firmware/base_remote/DriveLease.h').resolve()
   code=f'#include "{header}"\n#include <cassert>\n'+'''

@@ -100,3 +100,19 @@ loss stop with wheels lifted, then low-speed floor steering. USB healthy telemet
 alone does not validate these. Wi-Fi authentication/discovery and live battery
 motion must be recorded separately as observed. Calibrated odometry, measured
 speed, loaded traction, pose recall and gimbal integration are future work.
+
+## Driving UI repair, November 28
+
+The mode selector has separate Simulated and Live base positions above the
+controls. Selecting Live base starts at 25 steps/s; changing workspace or
+reloading never restores a live hold. Unsupported gimbal/home/capture controls
+are hidden in live base mode. Input errors appear beside the drive controls.
+WASD remains available with the base speed range focused, but not while typing
+into text fields or using modifier shortcuts.
+
+A regression in the original integration shadowed the speed slider with a local
+`speed` variable, throwing before the first wheel-rate update. Single-wheel
+checks bypassed that branch. `node --test tests/base-live.test.mjs` reproduces the
+actual module's hold/update path with a fake transport, checks forward/turn
+rates and release/mode-change stopping, and exercises the studio keyboard
+handler with slider and text-field focus. No real movement is sent by these tests.

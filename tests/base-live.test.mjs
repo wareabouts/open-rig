@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import {webcrypto} from 'node:crypto';
+function fixture(){
+ const elements=new Map();
+ const el=()=>({value:'25',hidden:false,style:{},dataset:{},textContent:'',setAttribute(){},append(){},after(){},addEventListener(){},querySelector(){return get('child');},querySelectorAll(){return [];}});
+ const get=id=>{if(!elements.has(id))elements.set(id,el());return elements.get(id);};
+ const calls=[],timers=[];
+ const ctx=vm.createContext({document:{hidden:false,getElementById:get,createElement:el,querySelector:get,addEventListener(){}},window:{addEventListener(){}},crypto:webcrypto,setInterval:(fn,ms)=>timers.push({fn,ms}),console});
+ vm.runInContext(fs.readFileSync('usb_web/base-live.js','utf8').replace('export function','function')+'\nthis.mount=mountBaseRemote;',ctx);
+ const api=async(path,body)=>{calls.push({path,body});return path==='/api/state'?{usb:'connected',board_age:.01,board:{firmware:'base-remote-v1',armed:true,arm_id:1,status_fresh:true,calibrated:true}}:{};};
+ const control=ctx.mount({api,openSettings(){},onModeChange(){}});
+ return {control,calls,timers,get};
+}
+test('live drive sends wheel rates and ends its hold on release',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);f.get('base-speed').value='25';
+ f.control.press('w');await new Promise(r=>setImmediate(r));await f.timers.find(t=>t.ms===75).fn();
+ const update=f.calls.find(c=>c.body?.kind==='update')?.body;
+ assert.equal(update?.left,25);assert.equal(update?.right,25);
+ f.control.release('w');assert.equal(f.calls.at(-1).body.kind,'end');
+});
+test('steering mixes rates and mode changes terminate the hold',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);f.get('base-speed').value='50';
+ f.control.press('w');f.control.press('d');await new Promise(r=>setImmediate(r));await f.timers.find(t=>t.ms===75).fn();
+ const u=f.calls.find(c=>c.body?.kind==='update').body;assert.equal(u.left,50);assert.equal(u.right,0);
+ f.control.setActive(false);assert.ok(f.calls.some(c=>c.body?.kind==='end'));assert.equal(f.calls.at(-1).body.kind,'stop');
+});
+test('actual keyboard handler accepts WASD on speed slider but not text fields',()=>{
+ const src=fs.readFileSync('usb_web/studio.js','utf8');const start=src.indexOf("document.addEventListener('keydown',e=>{");const end=src.indexOf("document.addEventListener('keyup'",start);
+ let handler;const pressed=[];const speed={closest:()=>true};const drawer={hidden:true};
+ const ctx=vm.createContext({document:{addEventListener:(type,fn)=>handler=fn},baseRemote:{active:true,press:k=>pressed.push(k)},$:id=>id==='base-speed'?speed:drawer,isField:e=>e.target.closest(),globalStop(){}});
+ vm.runInContext(src.slice(start,end),ctx);
+ const event={key:'w',code:'KeyW',target:speed,preventDefault(){},repeat:false};handler(event);assert.deepEqual(pressed,['w']);
+ handler({...event,target:{closest:()=>true}});handler({...event,ctrlKey:true});assert.deepEqual(pressed,['w']);
+});

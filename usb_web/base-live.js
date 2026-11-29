@@ -12,14 +12,14 @@ const setup=document.createElement('button');setup.textContent='Wheel directions
 const status=document.createElement('p');status.className='muted';status.style.gridColumn='1 / -1';status.setAttribute('role','status');document.getElementById('manual-overlay').querySelector('.manual-title').after(status);
 
 let board={},age=Infinity,connected=false,hold=null,busy=false,requesting=false,initial=true,keys=new Set();
-const message=text=>{$('message').textContent=text;};
+const message=text=>{$('message').textContent=text;document.getElementById('drive-message').textContent=text;};
 function ready(){return connected&&age<.5&&board.armed&&board.status_fresh;}
 function stopHold(){const h=hold;hold=null;keys.clear();if(h)api('/api/base',{kind:'end',gesture:h.gesture}).catch(e=>message(e.message));}
 async function start(mode){
- if(hold||requesting||!ready()){if(!ready())message('Connect the rig, then hold its button one second to arm.');return;}
- if(mode==='drive'&&!board.calibrated){message('First test both wheels, disarm, and confirm their forward directions.');return;}
+ if(hold||requesting||!ready()){if(!ready()){keys.clear();message('Connect the rig, then hold its button one second to arm.');}return;}
+ if(mode==='drive'&&!board.calibrated){keys.clear();message('First test both wheels, disarm, and confirm their forward directions.');return;}
  const h={gesture:crypto.randomUUID(),mode,sequence:0,started:false};hold=h;requesting=true;
- try{await api('/api/base',{kind:'start',gesture:h.gesture,mode,arm_id:board.arm_id});if(hold===h)h.started=true;else await api('/api/base',{kind:'end',gesture:h.gesture});}
+ try{await api('/api/base',{kind:'start',gesture:h.gesture,mode,arm_id:board.arm_id});if(hold===h){h.started=true;message('');}else await api('/api/base',{kind:'end',gesture:h.gesture});}
  catch(e){if(hold===h)stopHold();message(e.message);}finally{requesting=false;}
 }
 async function send(){
@@ -27,7 +27,7 @@ async function send(){
  if(!ready()){stopHold();return;}
  let left=0,right=0;
  if(h.mode==='left')left=100;else if(h.mode==='right')right=100;
- else{const speed=Number(speed.value),forward=Number(keys.has('w'))-Number(keys.has('s')),turn=Number(keys.has('d'))-Number(keys.has('a'));left=forward+turn;right=forward-turn;const scale=Math.max(1,Math.abs(left),Math.abs(right));left=Math.round(left/scale*speed);right=Math.round(right/scale*speed);}
+ else{const wheelRate=Number(speed.value),forward=Number(keys.has('w'))-Number(keys.has('s')),turn=Number(keys.has('d'))-Number(keys.has('a'));left=forward+turn;right=forward-turn;const scale=Math.max(1,Math.abs(left),Math.abs(right));left=Math.round(left/scale*wheelRate);right=Math.round(right/scale*wheelRate);}
  busy=true;try{await api('/api/base',{kind:'update',gesture:h.gesture,sequence:++h.sequence,left,right});}catch(e){stopHold();message(e.message);}finally{busy=false;}
 }
 setInterval(send,75);
@@ -50,9 +50,9 @@ async function poll(){if(polling||document.hidden)return;polling=true;try{
  $('calibration').textContent=board.calibrated?'Directions confirmed':'Directions unconfirmed';
  if(initial&&connected){$('left-dir').value=board.left_forward_high?'1':'0';$('right-dir').value=board.right_forward_high?'1':'0';initial=false;}
  for(const b of section.querySelectorAll('[data-test]'))b.disabled=!ready();
- status.hidden=!active;status.textContent=active?(!connected?'Connect the ESP32 using its status chip.':!board.calibrated?'Check wheel directions in Settings before driving.':!board.armed?'Hold the rig button for one second to arm.':'ARMED · hold WASD or arrows below; release to stop. Preview remains simulated.'):'';
+ status.hidden=!active;status.textContent=active?(!connected?'Connect the ESP32 using its status chip.':!board.calibrated?'Directions unconfirmed · open Wheel directions, disarm, then confirm both.':!board.armed?'DISARMED · hold the rig button for one second, then release.':'ARMED · hold WASD or arrows below; release to stop. Preview remains simulated.'):'';
  if(hold&&(!ready()||(hold.mode!=='drive'&&document.getElementById('drawer').hidden)))stopHold();
- if(board.error)message(board.error);
+ if(board.error&&board.error!=='Hold button 1s to arm')$('message').textContent=board.error;
  }catch(e){connected=false;stopHold();message(e.message);}finally{polling=false;}}
 setInterval(poll,250);poll();
 
@@ -60,6 +60,7 @@ function refresh(){
  if(!active)return;
  for(const id of ['reference','return-home','capture','aim-pad','aim-speed','live-tab'])document.getElementById(id).disabled=active;
  document.getElementById('reference-status').hidden=active;
+ document.getElementById('manual-overlay').dataset.live=String(active);
  if(active)status.textContent='Route preview is simulated; physical position is not calibrated.';
 }
 return {
@@ -68,14 +69,16 @@ return {
  press(k){if(!active)return;keys.add(k);if(!hold)start('drive');},
  release(k){keys.delete(k);if(!keys.size)stopHold();},
  stop:stopHold,
- setActive(value){stopHold();if(active)api('/api/base',{kind:'stop'}).catch(e=>message(e.message));active=value;
- if(value){simSpeed=speed.value;Object.assign(speed,{min:'25',max:'200',step:'25',value:'100'});}else Object.assign(speed,{min:'.05',max:'1',step:'.05',value:simSpeed});
+ setActive(value){if(value===active)return;stopHold();if(active)api('/api/base',{kind:'stop'}).catch(e=>message(e.message));active=value;
+ if(value){simSpeed=speed.value;Object.assign(speed,{min:'25',max:'200',step:'25',value:'25'});}else Object.assign(speed,{min:'.05',max:'1',step:'.05',value:simSpeed});
  document.getElementById('base-speed-value').textContent=speed.value+(value?' steps/s':' m/s');
  document.querySelector('.manual-title span').textContent=value?'Controls · live base':'Controls · simulated';
- document.getElementById('base-live-tab').textContent=value?'Live base':'Simulated';
+ document.getElementById('base-sim-tab').setAttribute('aria-pressed',String(!value));
+ document.getElementById('base-mode-switch').dataset.mode=value?'live':'simulated';
+ document.getElementById('drive-message').textContent='';
  document.getElementById('base-live-tab').setAttribute('aria-pressed',String(value));
  for(const id of ['reference','return-home','capture','aim-pad','aim-speed','live-tab'])document.getElementById(id).disabled=value;
- status.hidden=!value;document.getElementById('reference-status').hidden=value;refresh();onModeChange();if(value&&!board.calibrated)openSettings('base-direction-settings');
+ status.hidden=!value;document.getElementById('manual-overlay').dataset.live=String(value);document.getElementById('reference-status').hidden=value;refresh();onModeChange();if(value&&!board.calibrated)openSettings('base-direction-settings');
  }
 };
 }

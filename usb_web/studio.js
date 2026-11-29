@@ -143,7 +143,8 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('aim-pad').
 const isField=e=>e.target.closest('input,textarea,select,[contenteditable]');
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();globalStop();return;}
-  if(isField(e))return;
+  if(isField(e)&&!(baseRemote?.active&&e.target===$('base-speed')))return;
+  if(baseRemote?.active&&(e.ctrlKey||e.metaKey||e.altKey))return;
   if(baseRemote?.active){if(e.code==='Space'){e.preventDefault();globalStop();return;}const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)&&$('drawer').hidden){e.preventDefault();if(!e.repeat)baseRemote.press(k);}return;}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();return;}
   if(e.code==='Space'&&$('drawer').hidden&&$('live-panel').hidden&&['plan','sequence'].includes(workspace)){e.preventDefault();if(e.repeat)return;if(playing)$('pause').click();else $('play').click();return;}
@@ -182,7 +183,7 @@ async function showWorkspace(next){
  document.querySelector('.preview-viewport').append($('camera-monitor'));if(next==='live')$('live-panel').append($('camera-monitor'));
  render();if(next==='sequence')receipt('Editing the preserved route draft · Posed Path returns to your other shot.');if(doc.rig.autoTiming!==false&&motionPlan(doc)?.requiredScale>1.001)change('Adjusted route timing',()=>{});
 }
-$('plan-tab').onclick=()=>showWorkspace('plan');$('remote-tab').onclick=()=>showWorkspace('remote');$('sequence-tab').onclick=()=>showWorkspace('cameraman');$('live-tab').onclick=()=>showWorkspace('live');$('base-live-tab').onclick=async()=>{const enable=!baseRemote.active;if(enable)await showWorkspace('remote');baseRemote.setActive(enable);};
+$('plan-tab').onclick=()=>showWorkspace('plan');$('remote-tab').onclick=()=>showWorkspace('remote');$('sequence-tab').onclick=()=>showWorkspace('cameraman');$('live-tab').onclick=()=>showWorkspace('live');$('base-live-tab').onclick=async()=>{if(baseRemote.active)return;await showWorkspace('remote');baseRemote.setActive(true);};$('base-sim-tab').onclick=()=>baseRemote.setActive(false);
 const closeButton=document.createElement('button');closeButton.id='close-live';closeButton.textContent='Close live controls';closeButton.onclick=closeLive;$('live-panel').prepend(closeButton);
 function openSettings(section){baseRemote?.stop();$('drawer').hidden=false;keys.clear();aim={x:0,y:0};if(playing||returning)stopPreview('Simulation paused for settings');if(section)$(section).scrollIntoView({block:'start'});}
 $('settings').onclick=()=>{if($('drawer').hidden)openSettings();else $('drawer').hidden=true;};

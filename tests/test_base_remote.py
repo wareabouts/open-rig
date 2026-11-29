@@ -103,7 +103,7 @@ int main(){PendingNetworkWrite w;std::string received;
 ''')
  def test_stop_publishes_disabled_state_before_flash_write(self):
   s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text()
-  fn=s[s.index('void stop(const char* why)'):s.index('\nbool registers')]
+  fn=s[s.index('void stop(const char* why)'):s.index('\nvoid sample()')]
   code=r'''
 #include <cstdint>
 #include <string>

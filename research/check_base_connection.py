@@ -27,7 +27,7 @@ def read_until(read,predicate,seconds=5,heartbeat=None):
   if heartbeat and time.monotonic()-last>.15:heartbeat();last=time.monotonic()
   try:r=json.loads(read())
   except (ValueError,UnicodeDecodeError):continue
-  if r.get('build') not in ('connected-drive-v4','recorded-drive-v5','responsive-drive-v6'):continue
+  if r.get('build') not in ('connected-drive-v4','recorded-drive-v5','responsive-drive-v6','recovering-drive-v7'):continue
   frames.append(r)
   if predicate(r):return r
  raise AssertionError('Expected hardware status did not arrive; inspect saved diagnostic frames')

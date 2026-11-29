@@ -272,3 +272,56 @@ boot 9. All three app cycles retained their start, release and Stop records afte
 that reset; there were no timeout, expiry, send-errno or fault events in the
 retained log. The recorder's two-file rotation bounded the retained history as
 intended. The app was returned to USB after extraction.
+
+## Encoder recovery and I2C isolation, November 28
+
+The next battery test reproduced a left I2C read failure at boot 11 uptime
+28,829 ms. Right feedback remained available. Driving resumed, then telemetry
+ended at 34,397 ms. `runs/base-onboard-battery-failure.jsonl` retained 614 records,
+including the encoder stop and the next hold, but no final timeout/disconnect
+record. Its unsaved tail was lost on power removal. This does not establish
+whether the subsequent freeze was a bus stall, a controller-wide fault or power.
+
+`recovering-drive-v7` changes the confirmed single-read shutdown behavior:
+
+- `EncoderFeedback.h` permits manual driving while each wheel's last valid
+  reading is less than 500 ms old. A failed read increments diagnostics and queues
+  a local warning without cancelling the hold. Recovered samples accumulate the
+  shortest wrapped angle delta from the last valid sample. Any missed sample
+  marks position continuity uncertain: multi-turn movement across a gap cannot
+  be reconstructed uniquely from a single-turn encoder. Do not use these counts
+  as a validated playback reference.
+- `BaseSensorIo.h` owns both Wire buses and the OLED on a separate task. The
+  control loop only copies a bounded snapshot under a short critical section.
+  No I2C transaction or bus mutex wait occurs on the driving/network loop.
+  A stuck sensor task therefore cannot block network/button processing. After
+  sustained stale readings the hold ends, the network remains available, and
+  the user can start a new hold after recovery. The former hold never restarts.
+- OLED errors are reported and retried without disabling manual driving.
+- The recorder queues gap/recovery notes in RAM during motion and persists them
+  on release/Stop. The bounded note queue exposes dropped-note count. Sustained
+  sensor faults save the active I2C phase and elapsed time before the Stop event.
+  Read failures and invalid magnet status now have separate diagnostic codes.
+- Inactive UART noise during the first 800 ms of boot no longer counts as an
+  active USB controller: a real USB heartbeat must have been seen first.
+
+A regression using the original `sample()` call site failed on a single missed
+read. The updated call-site test covers recovery, wrapped delta, uncertain
+position and a stale worker snapshot. On actual USB-powered hardware, a temporary
+`BASE_FAULT_TEST` build injected a missed left read and a 1.5-second I2C worker
+stall. The first retained its session; the second stopped on stale readings while
+Wi-Fi telemetry continued, with maximum gap 134 ms. Readings then recovered.
+`research/check_base_sensor_recovery.py` reproduces these checks. Injection
+commands are compiled out of the normal firmware and verified absent from its
+binary. This tests containment of an I2C stall, not proof that I2C caused the
+original battery freeze.
+
+Verification: 72 JavaScript and 40 Python/C++ checks passed. The normal build
+passed two 60-second app-level holds with no drops, rejected commands, encoder
+errors or OLED errors. Maximum observed status age was 192 ms; Stop feedback was
+246 and 351 ms. A final 30-second run after adding timeout-note details passed
+with Stop feedback at 199 ms and maximum HTTP update time 8 ms. All wheel-rate
+commands were zero and motor power was disconnected. The normal binary contains
+neither fault-injection command. `runs/base-onboard-recovery-tests.jsonl` retained
+706 records including both injected gap/recovery pairs after a reset. The running
+app's expanded diagnostics were visually checked against v7 Wi-Fi telemetry.

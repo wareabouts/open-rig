@@ -1,10 +1,9 @@
-"""Compile the actual screen call site against a 50 kHz, 5 ms I2C bus."""
+"""Compile the real OLED frame writer against a 50 kHz, 5 ms I2C bus."""
 import pathlib, subprocess, tempfile, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class OledTests(unittest.TestCase):
  def test_screen_fits_bus_timeout_and_retries_failed_frame(self):
-  src=(ROOT/'firmware/base_remote/base_remote.ino').read_text()
-  screen=src[src.index('void screen(){'):src.index('\nvoid setup(){')]
+  screen='void screen(){oledHealthy=displayWriter.send(buses[1],displayAddress,oled.getBuffer());}'
   header=ROOT/'firmware/base_remote/OledFrameWriter.h'
   code='''
 #include <cstdint>

@@ -69,3 +69,14 @@ test('unavailable onboard logging is visible while laptop control remains ready'
  assert.match(f.get('drive-message').textContent,/Onboard logging unavailable/);
  f.board.local_log_ok=true;await f.timers.find(t=>t.ms===250).fn();assert.equal(f.get('drive-message').textContent,'');
 });
+
+test('a recoverable encoder gap keeps the held control active and clears on recovery',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);
+ f.control.press('w');await new Promise(r=>setImmediate(r));
+ f.board.encoder_sample_ok=false;f.board.position_continuous=false;await f.timers.find(t=>t.ms===250).fn();
+ await f.timers.find(t=>t.ms===75).fn();
+ assert.equal(f.calls.at(-1).body.kind,'update');assert.ok(!f.calls.some(c=>c.body?.kind==='end'));
+ assert.match(f.get('base-diagnostics').textContent,/uncertain across a missed reading/);
+ f.board.encoder_sample_ok=true;await f.timers.find(t=>t.ms===250).fn();await f.timers.find(t=>t.ms===75).fn();
+ assert.equal(f.calls.at(-1).body.kind,'update');
+});

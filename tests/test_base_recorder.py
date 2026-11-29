@@ -40,10 +40,16 @@ int main(){
  for(int i=1;i<=40;i++)r.sample(i*250,100,-100,i,-i,3);
  assert(r.pending()==32&&r.overwritten==8);
  r.event("stop","test",11000,1,2);assert(r.pending()==0&&r.writes==1);
+ r.note("encoder_gap","left",11001,1,2);assert(r.pending()==1&&r.writes==1);
+ r.note("encoder_recovered","left",11050,1,2);assert(r.pending()==2&&r.writes==1);
+ r.event("release","",11100,1,2);assert(r.pending()==0&&r.writes==2);
  auto log=files["/base-events.jsonl"];
+ assert(log.find("encoder_gap")!=std::string::npos&&log.find("encoder_recovered")!=std::string::npos);
  assert(log.find("\"ms\":250,")==std::string::npos);
  assert(log.find("\"ms\":2250,")!=std::string::npos);
  assert(log.find("\"event\":\"stop\"")!=std::string::npos);
+ for(int i=0;i<17;i++)r.note("encoder_gap","left",11200+i,1,2);
+ assert(r.pending()==16&&r.noteDrops==1);r.event("stop","",11300,1,2);assert(r.pending()==0);
  files["/base-events.jsonl"]=std::string(65536,'x');r.event("boot","1",0,0,0);
  assert(files["/base-events.previous.jsonl"].size()==65536);
  assert(files["/powered.jsonl"]=="prior diagnostic");

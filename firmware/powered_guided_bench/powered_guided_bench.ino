@@ -5,7 +5,7 @@
 #include <LittleFS.h>
 #include <esp_system.h>
 #include "MotionPlan.h"
-// November 28 wiring. Button LED stays OFF during this diagnostic. Wheels MUST be lifted.
+// November 28 wiring. Button LED stays OFF during this diagnostic. Wheels MUST be lifted for powered moves; final manual step is on the floor.
 // Flash is never automatically formatted; setup is performed over USB.
 constexpr int STEP[2]={16,27},DIR[2]={2,12},ENABLE[2]={17,26};
 TwoWire buses[2]={TwoWire(0),TwoWire(1)};
@@ -16,10 +16,10 @@ MotionPlan motion;
 struct Reading{int raw=-1,status=-1,agc=-1,mag=-1;bool ok=false;uint32_t ageAt=0;};
 Reading readings[2];
 struct Frame{uint32_t ms;uint16_t pulses;int16_t raw[2],status[2],agc[2],mag[2];};
-Frame frames[320];uint16_t frameCount=0;bool frameOverflow=false;
+Frame frames[640];uint16_t frameCount=0;bool frameOverflow=false;
 uint8_t stage=0;bool awaitingReview=false,observing=false;uint32_t observationAt=0;
-const char* names[]={"idle_power","left_dir0","left_dir1","right_dir0","right_dir1","both_dir0","both_dir1","button_stop","complete"};
-const char* titles[]={"POWER","LEFT A","LEFT B","RIGHT A","RIGHT B","BOTH A","BOTH B","STOP TEST","SAVED"};
+const char* names[]={"idle_power","left_dir0","left_dir1","right_dir0","right_dir1","both_dir0","both_dir1","button_stop","manual_push","complete"};
+const char* titles[]={"POWER","LEFT A","LEFT B","RIGHT A","RIGHT B","BOTH A","BOTH B","STOP TEST","PUSH TEST","SAVED"};
 uint8_t mask=0;bool direction=false,stopRelease=false,pressArmed=false,stable=true,raw=true;
 bool releasePending=false;uint32_t pendingDuration=0;
 uint32_t changeAt=0,downAt=0;String serialLine;String issue;bool screenDirty=true;
@@ -51,7 +51,7 @@ void sample(){
   }readings[i]=r;
  }
  if(session&&(motion.active||observing)){
-  if(frameCount>=320){frameOverflow=true;return;}
+  if(frameCount>=640){frameOverflow=true;return;}
   Frame &f=frames[frameCount++];f.ms=millis();f.pulses=motion.count;
   for(int i=0;i<2;i++){f.raw[i]=readings[i].raw;f.status[i]=readings[i].status;f.agc[i]=readings[i].agc;f.mag[i]=readings[i].mag;}
  }
@@ -84,8 +84,9 @@ void screen(const char* heading=nullptr,const char* a=nullptr,const char* b=null
  if(heading){textLine(3,heading,2);textLine(28,a?a:"");textLine(43,b?b:"");}
  else if(locked){textLine(3,"LOCKED",2);textLine(25,issue.c_str());textLine(39,"Battery OFF, then");textLine(51,"USB: collect logs");}
  else if(!storageReady){textLine(3,"SETUP",2);textLine(27,"USB setup required");}
- else if(stage==8){textLine(3,"SAVED",2);textLine(26,"Battery OFF first");textLine(40,"Then connect USB");textLine(52,"Logs kept on board");}
+ else if(stage==9){textLine(3,"SAVED",2);textLine(26,"Battery OFF first");textLine(40,"Then connect USB");textLine(52,"Logs kept on board");}
  else if(!session){textLine(3,"READY",2);textLine(25,"Wheels lifted?");textLine(37,"Battery only. Hold");textLine(49,"button 2s + release");}
+ else if(stage==8&&!awaitingReview){textLine(3,"PUSH TEST",2);textLine(25,"Lower onto floor");textLine(37,"Drivers OFF. Tap");textLine(49,"to record 30 sec");}
  else if(awaitingReview){textLine(3,"RECORDED",2);textLine(26,"Tap: next step");textLine(40,"Hold 2s: end test");}
  else{ textLine(3,titles[stage],2);textLine(26,stage==0?"Tap: idle 10 sec":"Tap: short move");textLine(39,"WHEELS OFF GROUND");textLine(51,"Press while moving");}
  if(!showBuffer()){failure("OLED link failed");}
@@ -113,6 +114,7 @@ void beginStep(){
  frameCount=0;frameOverflow=false;motion.count=0;motion.maxGapUs=0;
  if(!event("stage_start","explicit_button_start"))return;
  if(!append(prefix("command_plan")+",\"step_left\":16,\"step_right\":27,\"enable_left\":17,\"enable_right\":26,\"battery_voltage_measured\":false}")){failure("Plan save failed");return;}
+ if(stage==8){disableMotors();screen("PUSH SLOW", "Forward/back + turn", "Tap: save early");if(locked)return;observing=true;observationAt=millis();sample();return;}
  if(stage==0){screen("IDLE","Hold still 10 sec","Press to abort");if(locked)return;observing=true;observationAt=millis();return;}
  mask=stage<=2?1:stage<=4?2:3;direction=stage==2||stage==4||stage==6;
  screen(stage==7?"PRESS STOP":"MOVING",stage==7?"Press during move":"Short bounded move","Button = stop");
@@ -123,7 +125,7 @@ void beginStep(){
  for(int i=0;i<2;i++)digitalWrite(ENABLE[i],mask&(1<<i)?LOW:HIGH);
 }
 void shortPress(uint32_t duration){
- if(locked||!storageReady||stage==8||!LittleFS.exists("/prepared"))return;
+ if(locked||!storageReady||stage==9||!LittleFS.exists("/prepared"))return;
  if(!session){
   if(duration<2000){screen("HOLD 2s","Wheels OFF ground","Then release");return;}
   if(!healthy()){screen("CHECK","Encoder / magnet","Fix power OFF");return;}
@@ -131,7 +133,7 @@ void shortPress(uint32_t duration){
   session=true;if(!event("session_start","operator_confirmed_wheels_lifted"))return;screenDirty=true;return;
  }
  if(duration>=2000){event("operator_abort","Test ended by long press");failure("Operator ended test");return;}
- if(awaitingReview){awaitingReview=false;stage++;if(stage==8){
+ if(awaitingReview){awaitingReview=false;stage++;if(stage==9){
    if(!event("complete","All stages recorded; review before floor use"))return;
    if(!marker("/complete","complete")){failure("Final save failed");return;}
   }screenDirty=true;return;}
@@ -178,7 +180,7 @@ void setup(){
 }
 void loop(){
  // Stop on raw contact closure while active; debouncing is only for starts.
- if((motion.active||observing)&&digitalRead(33)==LOW){bool wasStopTest=stage==7;finish(wasStopTest?"button_stop_observed":"operator_stop",!wasStopTest);stopRelease=true;}
+ if((motion.active||observing)&&digitalRead(33)==LOW){bool wasStopTest=stage==7,wasManual=stage==8;finish(wasManual?"manual_saved_by_button":wasStopTest?"button_stop_observed":"operator_stop",!wasStopTest&&!wasManual);stopRelease=true;}
  if(motion.active&&motion.expired(millis()))finish(stage==7?"stop_button_not_tested":"motion_deadline",true);
  if(millis()-lastSample>=50){sample();if((motion.active||observing)&&!healthy())finish("encoder_fault",true);}
  if(frameOverflow&&(motion.active||observing))finish("sample_buffer_full",true);
@@ -188,7 +190,7 @@ void loop(){
    if(motion.finished())finish(stage==7?"stop_button_not_tested":"pulse_limit",stage==7);
   }
  }
- if(observing&&millis()-observationAt>=10000)finish("idle_complete");
+ if(observing&&millis()-observationAt>=(stage==8?30000u:10000u))finish(stage==8?"manual_time_complete":"idle_complete");
  pollButton();
  if(releasePending){releasePending=false;if(!motion.active&&!observing)shortPress(pendingDuration);}
  if(!motion.active&&!observing){

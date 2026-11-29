@@ -29,6 +29,8 @@ int main(){
  reset();now=4000;loop();assert(!motion.active);assert(writesHigh==0);assert(reason=="motion_deadline");
  reset();motion.count=99;loop();assert(!motion.active);assert(writesHigh==1);assert(reason=="pulse_limit");
  reset();stage=7;motion.count=99;loop();assert(!motion.active);assert(reason=="stop_button_not_tested");
+ reset();stage=8;motion.stop();observing=true;observationAt=now;button=0;loop();assert(!motion.active);assert(!observing);assert(writesHigh==0);assert(reason=="manual_saved_by_button");
+ reset();stage=8;motion.stop();observing=true;observationAt=0;now=30000;loop();assert(!motion.active);assert(!observing);assert(writesHigh==0);assert(reason=="manual_time_complete");
  reset();stage=7;button=0;loop();assert(!motion.active);assert(reason=="button_stop_observed");
 }
 '''

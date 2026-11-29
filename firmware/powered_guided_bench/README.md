@@ -2,8 +2,9 @@
 
 This is a separate sketch for the November 28 harness. It does not change driver
 current or microstep settings. The operator has confirmed prior power/driver checks.
-Keep both driven wheels securely lifted for the entire sequence. No camera payload
-or floor driving is included. The tested transistor-driven button LED may remain connected to the regulated
+Keep both driven wheels securely lifted through all powered moves. The final
+manual-push step is performed on the floor with drivers disabled. No camera payload
+or powered floor driving is included. The tested transistor-driven button LED may remain connected to the regulated
 5 V supply, with its additional 1 kΩ series resistor. GPIO25 holds it OFF throughout
 this motor diagnostic; follow the OLED instructions.
 
@@ -23,7 +24,11 @@ this motor diagnostic; follow the OLED instructions.
    Depending on mounting, the two wheels may oppose each other. They stay lifted.
 6. STOP TEST requests at most 800 pulses at up to 200 pulses/s. Press the button
    while it moves. Reaching the pulse/time bound without pressing records failure.
-7. Tap after the final RECORDED screen to reach SAVED. Disconnect battery, then
+7. After STOP TEST, advance to PUSH TEST. With drivers disabled, lower the rig
+   onto the floor. Tap to record up to 30 seconds while gently pushing forward,
+   backward and through a turn. Tap to save early, or wait for RECORDED. Do not
+   force a resistant drivetrain. This is the last test; no powered moves follow.
+8. Tap after the final RECORDED screen to reach SAVED. Disconnect battery, then
    disconnect buck OUT+ from the VIN connection before reconnecting USB. Download
    the log. Do not rerun or flash another sketch before collecting it.
 
@@ -86,3 +91,10 @@ and derives a report without modifying board storage. Replay with `--replay PATH
 Reports distinguish incomplete runs, malformed lines, read/field faults, reported
 pulse counts and encoder motion. They do not infer voltage, current, torque,
 absolute distance, forward sign or mechanical accuracy from the available sensors.
+
+The manual_push stage records both raw encoders and magnet health at about 20 Hz,
+with zero commanded steps. It checks teach-pose recording inputs, not calibrated
+XY pose or playback accuracy. Wheel direction, gearing, wheel diameter, axle width
+and slip still need calibration. Push slowly enough to avoid ambiguous encoder
+wraps between samples. Up to 30 seconds are buffered; disconnecting power during
+the step loses that unfinished buffer. Completed steps are retained.

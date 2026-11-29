@@ -15,7 +15,7 @@ TwoWire buses[2]={TwoWire(0),TwoWire(1)}; // left bus 13/14; right bus 15/4 + OL
 Adafruit_SSD1306 oled(128,64,&buses[1],-1,50000,50000);
 RigNetwork network;DriveLease drive;
 BaseFlightRecorder recorder;PendingNetworkWrite serialReport;uint32_t serialReportDrops=0,maxLoopUs=0,lastLoopUs=0,lastUpdateAt=0,maxUpdateGap=0;
-Preferences directionPrefs;uint32_t enableTicket=0;SerialCommandBuffer serialCommands;uint32_t stopCount=0,rejectedCommands=0;String lastStop="";
+Preferences directionPrefs;uint32_t enableTicket=0;SerialCommandBuffer serialCommands;uint32_t stopCount=0,rejectedCommands=0,lastStopAt=0;String lastStop="";
 OledFrameWriter displayWriter;bool oledHealthy=false;uint8_t displayAddress=0;
 hw_timer_t *pulseTimer=nullptr;portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t ticks=0,deadline=0;volatile int rates[2]={0,0};
@@ -43,7 +43,16 @@ void ARDUINO_ISR_ATTR timerTick(){
  portEXIT_CRITICAL_ISR(&mux);
 }
 void outputsOff(){portENTER_CRITICAL(&mux);running=false;rates[0]=rates[1]=0;for(int i=0;i<2;i++){digitalWrite(STEP[i],LOW);digitalWrite(EN[i],HIGH);}portEXIT_CRITICAL(&mux);velocity[0]=velocity[1]=0;}
-void stop(const char* why){bool log=drive.armed||drive.holding||lastStop!=why;stopCount++;lastStop=why;outputsOff();if(log)recorder.event("stop",why,millis(),drive.nonce,drive.id);drive.stop();enableTicket=esp_random()%2147483646+1;problem=why;}
+void report();
+void stop(const char* why){
+ bool log=drive.armed||drive.holding||lastStop!=why;
+ uint32_t session=drive.nonce,hold=drive.id,at=millis();
+ stopCount++;lastStopAt=at;lastStop=why;outputsOff();drive.stop();
+ enableTicket=esp_random()%2147483646+1;problem=why;
+ // Publish the stopped state before synchronous flash I/O can delay feedback.
+ report();
+ if(log)recorder.event("stop",why,at,session,hold);
+}
 bool registers(TwoWire &b,uint8_t reg,uint8_t *out,size_t n){b.beginTransmission(0x36);b.write(reg);if(b.endTransmission(false))return false;if(b.requestFrom(uint8_t(0x36),n,true)!=n)return false;for(size_t i=0;i<n;i++)out[i]=b.read();return true;}
 void sample(){
  sampled=millis();sensorOK=true;
@@ -58,10 +67,10 @@ void sample(){
 void report(){
  int l,r;int32_t pl,pr;portENTER_CRITICAL(&mux);l=rates[0];r=rates[1];pl=pulses[0];pr=pulses[1];portEXIT_CRITICAL(&mux);
  String s="{\"protocol\":3,\"firmware\":\"base-remote-v1\",\"gimbal\":\"unavailable\",\"base\":true,\"armed\":"+String(drive.armed?"true":"false")+",\"arm_id\":"+drive.nonce+",\"hold_id\":"+drive.id+",\"calibrated\":"+(drive.calibrated?"true":"false")+",\"status_fresh\":"+(sensorOK?"true":"false")+",\"moving\":"+((l||r)?"true":"false")+",\"left_rate\":"+l+",\"right_rate\":"+r+",\"left_pulses\":"+pl+",\"right_pulses\":"+pr+",\"left_raw\":"+rawAngle[0]+",\"right_raw\":"+rawAngle[1]+",\"left_counts\":"+String((long long)counts[0])+",\"right_counts\":"+String((long long)counts[1])+",\"left_forward_high\":"+(forwardHigh[0]?"true":"false")+",\"right_forward_high\":"+(forwardHigh[1]?"true":"false")+",\"error\":\""+problem+"\",\"rig_id\":\""+network.id+"\",\"wifi_connected\":"+(network.connected()?"true":"false")+",\"wifi_ip\":\""+network.address()+"\"}";
- s.remove(s.length()-1);s+=",\"build\":\"recorded-drive-v5\",\"oled_ok\":"+String(oledHealthy?"true":"false")+",\"oled_errors\":"+displayWriter.errors+",\"oled_last_error\":"+displayWriter.lastError+",\"oled_frames\":"+displayWriter.frames+",\"uptime_ms\":"+millis()+",\"reset_reason\":"+int(esp_reset_reason())+"}";
+ s.remove(s.length()-1);s+=",\"build\":\"responsive-drive-v6\",\"oled_ok\":"+String(oledHealthy?"true":"false")+",\"oled_errors\":"+displayWriter.errors+",\"oled_last_error\":"+displayWriter.lastError+",\"oled_frames\":"+displayWriter.frames+",\"uptime_ms\":"+millis()+",\"reset_reason\":"+int(esp_reset_reason())+"}";
  s.remove(s.length()-1);s+=",\"connect_enables_drive\":true,\"on_screen_enable\":true,\"enable_id\":"+String(enableTicket)+"}";
- s.remove(s.length()-1);s+=",\"serial_ignored_bytes\":"+String(serialCommands.ignored)+",\"serial_invalid_lines\":"+String(serialCommands.invalid)+",\"stop_count\":"+String(stopCount)+",\"rejected_commands\":"+String(rejectedCommands)+",\"last_stop\":\""+lastStop+"\",\"stop_button_pressed\":"+String(digitalRead(33)==LOW?"true":"false")+"}";
- s.remove(s.length()-1);s+=",\"network_drops\":"+String(network.dropCount)+",\"last_network_drop\":\""+String(network.lastDrop)+"\"}";
+ s.remove(s.length()-1);s+=",\"serial_ignored_bytes\":"+String(serialCommands.ignored)+",\"serial_invalid_lines\":"+String(serialCommands.invalid)+",\"stop_count\":"+String(stopCount)+",\"last_stop_ms\":"+String(lastStopAt)+",\"rejected_commands\":"+String(rejectedCommands)+",\"last_stop\":\""+lastStop+"\",\"stop_button_pressed\":"+String(digitalRead(33)==LOW?"true":"false")+"}";
+ s.remove(s.length()-1);s+=",\"network_drops\":"+String(network.dropCount)+",\"wifi_rssi_dbm\":"+String(WiFi.RSSI())+",\"wifi_sleep\":"+String(int(WiFi.getSleep()))+",\"last_network_drop\":\""+String(network.lastDrop)+"\"}";
  s.remove(s.length()-1);s+=",\"max_step_rate\":"+String(DriveLease::maxRate)+",\"local_log_ok\":"+String(recorder.healthy?"true":"false")+",\"local_log_errors\":"+String(recorder.errors)+",\"local_log_writes\":"+String(recorder.writes)+",\"local_log_pending\":"+String(recorder.pending())+",\"boot_id\":"+String(recorder.boot)+",\"max_loop_us\":"+String(maxLoopUs)+",\"max_update_gap_ms\":"+String(maxUpdateGap)+",\"serial_report_drops\":"+String(serialReportDrops)+"}";
  if(drive.holding)recorder.sample(millis(),l,r,counts[0],counts[1],(sensorOK?1:0)|(oledHealthy?2:0),maxLoopUs,maxUpdateGap);
  network.report(s.c_str());

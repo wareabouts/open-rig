@@ -219,3 +219,56 @@ Stop acknowledgement measured 524 ms and failed the test's 500 ms bound. This is
 host-observed acknowledgement latency, not a measurement of physical stopping.
 Keep this failed check as an outstanding responsiveness issue. Final onboard
 records were downloaded to `runs/base-onboard-final.jsonl`.
+
+## Responsiveness follow-up, November 28
+
+`responsive-drive-v6` publishes the stopped logical state immediately after
+motor outputs are disabled, before saving the recorder's samples to flash.
+Previously the synchronous flash write happened before `drive.stop()` and the
+next status report. The regression compiles the actual `stop()` function and
+asserts that outputs, session state and feedback change before the recorder is
+called; it failed on the previous implementation and passes with this change.
+Motor deadlines remain 400 ms. No timeout was relaxed to make a test pass.
+Telemetry also includes the device's stop timestamp, Wi-Fi RSSI and sleep mode.
+
+The timed pre-change 90-second run passed, but showed a 431 ms host receive gap
+between reports generated 104 ms apart. Host command sends stayed within 85 ms
+and write calls took at most 2 ms. This identifies Wi-Fi-path delivery jitter
+separately from the flash-before-feedback ordering fault; it does not identify
+the cause of the earlier battery disconnect.
+
+After the fix, 20 ten-second command-stream cycles passed over Wi-Fi while USB
+powered the rig and motor power was disconnected. Stop acknowledgements were
+13–121 ms. Across 1,964 status frames there were zero network drops, rejected
+commands or OLED errors; onboard recording remained healthy. RSSI at each stop
+was -50 to -56 dBm, and sleep mode was 0. Use `--cycles` to repeat the hardware
+check. The timing sidecar records actual host send times and write durations.
+
+`research/check_base_app_stream.py --motor-power-disconnected` exercises the
+running application's HTTP endpoints, bridge watchdog, Wi-Fi transport and
+end-hold/Stop sequence. It requests only zero wheel rates, saves status snapshots
+and fails on update errors, unexpected stops or Stop acknowledgements above
+500 ms. This complements the direct transport test rather than bypassing the
+application path.
+
+The completed app-level run (`runs/base-app-responsive-v6-repeat.jsonl`) passed
+three 60-second holds at the normal 75 ms command cadence. App Stop acknowledgement
+was 158, 149 and 131 ms; the slowest update HTTP request was 12 ms. Across 695
+snapshots, status age remained below 222 ms. Network drops stayed constant at two
+intentional earlier test disconnects; rejected commands, OLED errors and recorder
+errors remained zero. The preceding run passed its first minute but exposed an
+old-snapshot comparison in the test between cycles; the repeated run excludes
+snapshots older than the current cycle's baseline. The direct and app tests now
+pass the previously failing 500 ms Stop-feedback bound. Automated checks passed:
+71 JavaScript tests and 38 Python/C++ tests.
+
+These checks were stationary and USB powered. The original battery-run failure
+was not reproduced during this follow-up, so they establish responsiveness in
+this setup, not the absence of battery-power or motor-related interference.
+
+USB extraction saved 588 onboard records in
+`runs/base-onboard-responsive-v6.jsonl`, spanning test boot 8 and subsequent USB
+boot 9. All three app cycles retained their start, release and Stop records after
+that reset; there were no timeout, expiry, send-errno or fault events in the
+retained log. The recorder's two-file rotation bounded the retained history as
+intended. The app was returned to USB after extraction.

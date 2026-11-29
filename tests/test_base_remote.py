@@ -101,6 +101,21 @@ int main(){PendingNetworkWrite w;std::string received;
  w.clear();assert(w.queue("x",1,0));assert(!w.flush([](const char*,size_t){errno=EPIPE;return -1;},1));
 }
 ''')
+ def test_stop_publishes_disabled_state_before_flash_write(self):
+  s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text()
+  fn=s[s.index('void stop(const char* why)'):s.index('\nbool registers')]
+  code=r'''
+#include <cstdint>
+#include <string>
+#include <cassert>
+using String=std::string;
+struct Drive {bool armed=true,holding=true;uint32_t nonce=17,id=23;void stop(){armed=holding=false;nonce=0;id=0;}} drive;
+bool off=false,published=false;uint32_t stopCount=0,enableTicket=0,lastStopAt=0;String lastStop,problem;
+void outputsOff(){off=true;}uint32_t millis(){return 100;}uint32_t esp_random(){return 123;}
+void report(){assert(off&&!drive.armed&&!drive.holding&&problem=="test");published=true;}
+struct Recorder {void event(const char*,const char*,uint32_t,uint32_t session,uint32_t hold){assert(off&&published);assert(session==17&&hold==23);}} recorder;
+'''+fn+'\nint main(){stop("test");assert(stopCount==1&&published);}\n'
+  self.compile_run(code)
  def test_actual_timer_stops_without_main_loop(self):
   s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text();fn=s[s.index('void ARDUINO_ISR_ATTR timerTick'):s.index('\nvoid outputsOff')]
   code='''

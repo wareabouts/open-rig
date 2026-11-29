@@ -4,12 +4,15 @@
 #include <Adafruit_SSD1306.h>
 #include "RigNetwork.h"
 #include "DriveLease.h"
+#include "OledFrameWriter.h"
+#include <esp_system.h>
 // Physical left/right viewed from behind, facing between front legs.
 // Swapped from November 28 diagnostic labels at the operator's request.
 constexpr int STEP[2]={27,16},DIR[2]={12,2},EN[2]={26,17};
 TwoWire buses[2]={TwoWire(0),TwoWire(1)}; // left bus 13/14; right bus 15/4 + OLED
 Adafruit_SSD1306 oled(128,64,&buses[1],-1,50000,50000);
 RigNetwork network;DriveLease drive;
+OledFrameWriter displayWriter;bool oledHealthy=false;uint8_t displayAddress=0;
 hw_timer_t *pulseTimer=nullptr;portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t ticks=0,deadline=0;volatile int rates[2]={0,0};
 volatile bool running=false;volatile int trip=0;volatile int32_t pulses[2]={0,0};
@@ -51,6 +54,7 @@ void sample(){
 void report(){
  int l,r;int32_t pl,pr;portENTER_CRITICAL(&mux);l=rates[0];r=rates[1];pl=pulses[0];pr=pulses[1];portEXIT_CRITICAL(&mux);
  String s="{\"protocol\":3,\"firmware\":\"base-remote-v1\",\"gimbal\":\"unavailable\",\"base\":true,\"armed\":"+String(drive.armed?"true":"false")+",\"arm_id\":"+drive.nonce+",\"hold_id\":"+drive.id+",\"calibrated\":"+(drive.calibrated?"true":"false")+",\"status_fresh\":"+(sensorOK?"true":"false")+",\"moving\":"+((l||r)?"true":"false")+",\"left_rate\":"+l+",\"right_rate\":"+r+",\"left_pulses\":"+pl+",\"right_pulses\":"+pr+",\"left_raw\":"+rawAngle[0]+",\"right_raw\":"+rawAngle[1]+",\"left_counts\":"+String((long long)counts[0])+",\"right_counts\":"+String((long long)counts[1])+",\"left_forward_high\":"+(forwardHigh[0]?"true":"false")+",\"right_forward_high\":"+(forwardHigh[1]?"true":"false")+",\"error\":\""+problem+"\",\"rig_id\":\""+network.id+"\",\"wifi_connected\":"+(network.connected()?"true":"false")+",\"wifi_ip\":\""+network.address()+"\"}";
+ s.remove(s.length()-1);s+=",\"build\":\"oled-chunks-v2\",\"oled_ok\":"+String(oledHealthy?"true":"false")+",\"oled_errors\":"+displayWriter.errors+",\"oled_last_error\":"+displayWriter.lastError+",\"oled_frames\":"+displayWriter.frames+",\"uptime_ms\":"+millis()+",\"reset_reason\":"+int(esp_reset_reason())+"}";
  Serial.println(s);network.report(s.c_str());reported=millis();
 }
 void command(const String &s,bool usb){
@@ -75,13 +79,13 @@ void command(const String &s,bool usb){
 }
 void screen(){
  if(!displayReady||drive.holding)return;oled.clearDisplay();oled.setTextColor(SSD1306_WHITE);oled.setTextWrap(false);oled.setTextSize(2);oled.setCursor(5,4);oled.print(drive.armed?"ARMED":"DISARMED");oled.setTextSize(1);oled.setCursor(5,28);
- oled.print(drive.armed?"Press button: STOP":"Hold button 1 sec");oled.setCursor(5,41);oled.print(network.connected()?network.address():"Set Wi-Fi in app");oled.setCursor(5,53);oled.print(drive.calibrated?"Base remote ready":"Check wheel dirs");oled.display();
+ oled.print(drive.armed?"Press button: STOP":"Hold button 1 sec");oled.setCursor(5,41);oled.print(network.connected()?network.address():"Set Wi-Fi in app");oled.setCursor(5,53);oled.print(drive.calibrated?"Base remote ready":"Check wheel dirs");oledHealthy=displayWriter.send(buses[1],displayAddress,oled.getBuffer());if(!oledHealthy)stop("OLED update failed. Power off and check display cable; reconnect USB");
 }
 void setup(){
  for(int i=0;i<2;i++){digitalWrite(EN[i],HIGH);pinMode(EN[i],OUTPUT);pinMode(STEP[i],OUTPUT);digitalWrite(STEP[i],LOW);pinMode(DIR[i],OUTPUT);}
  digitalWrite(32,LOW);pinMode(32,OUTPUT);pinMode(33,INPUT_PULLUP);digitalWrite(25,LOW);pinMode(25,OUTPUT);Serial.begin(115200);
  busReady[0]=buses[0].begin(13,14,50000);busReady[1]=buses[1].begin(15,4,50000);for(auto &b:buses)b.setTimeOut(5);
- for(uint8_t a:{uint8_t(0x3c),uint8_t(0x3d)}){buses[1].beginTransmission(a);if(!buses[1].endTransmission()){displayReady=oled.begin(SSD1306_SWITCHCAPVCC,a,false,false);break;}}oled.setRotation(2);
+ for(uint8_t a:{uint8_t(0x3c),uint8_t(0x3d)}){buses[1].beginTransmission(a);if(!buses[1].endTransmission()){displayAddress=a;displayReady=oled.begin(SSD1306_SWITCHCAPVCC,a,false,false);break;}}oled.setRotation(2);
  pulseTimer=timerBegin(1000000);if(pulseTimer){timerAttachInterrupt(pulseTimer,&timerTick);timerAlarm(pulseTimer,50,true,0);}else problem="Pulse timer unavailable";
  network.begin();sample();screen();report();
 }
@@ -90,7 +94,7 @@ void loop(){
  if(millis()-sampled>=50)sample();
  if(drive.armed&&millis()-lastHeartbeat>800)stop("Controller heartbeat lost. Re-arm");
  bool value=digitalRead(33);if(value!=rawButton){rawButton=value;buttonChanged=millis();}
- if(millis()-buttonChanged>=20&&value!=stableButton){stableButton=value;if(!value){buttonDown=millis();allowArm=!drive.armed&&!tr;if(drive.armed){suppressArm=true;stop("Physical stop. Hold again to arm");}}else if(allowArm&&!suppressArm&&millis()-buttonDown>=1000&&sensorOK&&pulseTimer&&millis()-lastHeartbeat<800){drive.arm(esp_random()%2147483646+1);problem="";}if(value)suppressArm=false; }
+ if(millis()-buttonChanged>=20&&value!=stableButton){stableButton=value;if(!value){buttonDown=millis();allowArm=!drive.armed&&!tr;if(drive.armed){suppressArm=true;stop("Physical stop. Hold again to arm");}}else if(allowArm&&!suppressArm&&millis()-buttonDown>=1000&&sensorOK&&oledHealthy&&pulseTimer&&millis()-lastHeartbeat<800){drive.arm(esp_random()%2147483646+1);problem="";}if(value)suppressArm=false; }
  String net=network.poll(millis()-usbSeen<800);if(network.takeLost())stop("Wi-Fi disconnected. Reconnect and re-arm");if(net.length())command(net,false);
  for(int budget=0;budget<256&&Serial.available();budget++){char c=Serial.read();if(c=='\n'){command(input,true);input="";}else if(c!='\r'){if(input.length()<768)input+=c;else{input="";stop("Serial command too long");}}}
  if(drive.holding&&millis()-drive.updated>=400)stop("Hold expired. Release controls and re-arm");

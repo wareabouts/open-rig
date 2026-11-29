@@ -112,3 +112,5 @@ body[data-workspace=cameraman] .route{grid-template-rows:20px auto minmax(120px,
 .manual[data-live=true] .manual-group:has(#base-speed){grid-column:1/-1}
 .manual[data-live=true] .dpad{margin:8px auto;max-width:145px}
 .manual[data-live=true] .dpad button{min-height:32px}
+
+#base-smoothing{margin-top:9px;border-top:1px solid var(--border);padding-top:7px}#base-smoothing label{display:flex;justify-content:space-between;margin-top:5px}#base-smoothing p{font-size:9px;line-height:1.35;margin:5px 0}#base-smoothing[hidden]{display:none}

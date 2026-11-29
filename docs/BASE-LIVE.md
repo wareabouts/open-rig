@@ -325,3 +325,73 @@ commands were zero and motor power was disconnected. The normal binary contains
 neither fault-injection command. `runs/base-onboard-recovery-tests.jsonl` retained
 706 records including both injected gap/recovery pairs after a reset. The running
 app's expanded diagnostics were visually checked against v7 Wi-Fi telemetry.
+
+
+## RC ramps and battery evidence, November 28
+
+Battery boot 19 on `recovering-drive-v7` ran about 2.5 minutes of driving without
+network drops, rejected commands or fault stops. Laptop capture is
+`runs/20261129T064348Z-battery-watch.jsonl`. Peak sampled pulse rate was 3113/s.
+44 encoder issues recovered without stopping; position continuity remains
+uncertain. The bounded onboard note queue dropped two detailed notes, while
+aggregate counters and laptop samples retained the failures.
+
+The former fixed 400 steps/s² ramp required five seconds to reach 2000/s and
+25 seconds to reach 10000/s. The observed short holds mostly ended before reaching
+high selected speeds. Clean high-rate intervals had median encoder-count/pulse
+ratios around 1.27 left and 1.26 right, near the prior 16-microstep/200-full-step
+setup's 4096/3200 ratio. This is supporting evidence of tracking during those
+intervals, not calibrated physical speed or proof of maximum motor speed.
+
+`smooth-drive-v8` adds `DriveRamp.h` and the `rc_smoothing` capability. Live RC
+Start ramp and Release ramp each span 0–2000 ms, default 1000/300. Start describes
+zero to selected pulse rate; a full release ramps from the current rates to zero
+in the release duration. Steering/speed reductions use the release slew rate;
+reversals brake through zero before accelerating. Ramp preferences persist in
+browser storage and are sent per hold, separate from simulated motion settings.
+
+Extended `BSTART nonce hold mode start_ms release_ms reference_rate` atomically
+starts a configured hold; the original three-argument command retains the old
+ramp for older clients and wheel checks. Explicit `BRELEASE nonce hold` applies
+only to the matching active hold and closes its command lease. Duplicate/stale
+releases cannot extend movement. A new hold can pick up the current release
+velocity. `BEND`, Stop, physical button, cancelled pointer, lost focus, connection
+loss and expired control updates bypass smoothing. During release the timer's
+independent deadline is release duration plus 50 ms; physical Stop remains checked
+on every timer tick. Browser heartbeat and sensor-health stops remain active.
+
+The app sends its first rate update as soon as start returns. Firmware queues the
+start event in RAM instead of synchronously writing flash before every press.
+Release samples/notes flush after outputs stop and 500 ms of idle time. Another
+hold defers this flush; Stop flushes after publishing the stopped state. Sudden
+power loss can still lose the RAM tail. Idle flash work can still briefly delay a
+subsequent incoming command; it is not performed during a release ramp.
+
+Telemetry now includes requested left/right rates and release state beside
+actual generated pulse rates. These are not measured wheel speeds. The
+`research/check_base_ramps.py --motor-power-disconnected` check deliberately
+requests nonzero pulses and must only run with all driver power disconnected.
+
+Verification: 73 JavaScript and 43 Python/C++ checks passed; the firmware compiled
+and was installed over USB with battery and buck OUT+ disconnected. On hardware,
+`runs/base-ramps-v8-verified.jsonl` confirmed a one-second ramp to 2000 steps/s,
+300 ms release with stopped feedback at 410 ms, re-press during deceleration,
+and Stop interruption feedback at 36 ms. Withheld control updates stopped in
+373 ms via the bridge watchdog. An initial check expected the firmware timeout
+message, but the bridge correctly ended the hold first; the check now accepts
+that explicitly logged path. These were STEP-pulse tests with unpowered drivers,
+not motor/load performance tests. Six recoverable left encoder errors occurred
+across the initial USB-powered checks; no rejected commands or OLED errors.
+
+A further 30-second app-level Wi-Fi hold passed with no new network drops,
+encoder errors or rejected commands. Maximum HTTP update time was 9 ms and
+Stop feedback 50 ms. `runs/base-onboard-battery-v7-success.jsonl` saved 855 records,
+including 549 from battery boot 19 with all 30 start/release pairs. A subsequent
+USB extraction, `runs/base-onboard-smoothing-v8.jsonl`, confirmed persisted v8
+ramp settings, release requests and samples after reset. Driver microstepping
+was not changed; loaded acceleration and release feel await the next battery run.
+
+The running app was returned to USB, showing Ready, 25–10000 steps/s, enabled
+ramp sliders and zero output. The Immediate label and restoration to 1.00 s were
+checked in-app. Screenshot: `output/base-rc-ramps-v8.jpg`. No driver power was
+connected during these checks.

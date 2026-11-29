@@ -55,6 +55,20 @@ class BaseRemoteTests(unittest.TestCase):
   self.b.base_remote.action(dict(kind='update',gesture='new',sequence=1,left=10000,right=-10000))
   self.assertEqual(self.b.port.write.call_args.args[0],b'B 10 2 1 10000 -10000\n')
   with self.assertRaises(ValueError):self.b.base_remote.action(dict(kind='update',gesture='new',sequence=2,left=10001,right=0))
+ def test_smoothing_negotiated_per_hold_and_only_explicit_release_coasts(self):
+  self.b.board.update(calibrated=True,rc_smoothing=True)
+  self.b.base_remote.action(dict(kind='start',mode='drive',gesture='smooth',arm_id=10,start_ms=500,release_ms=300,speed=2000))
+  self.assertEqual(self.b.port.write.call_args.args[0],b'BSTART 10 1 1 500 300 2000\n')
+  self.b.base_remote.action(dict(kind='end',gesture='smooth',smooth=True))
+  self.assertEqual(self.b.port.write.call_args.args[0],b'BRELEASE 10 1\n')
+  self.b.base_remote.action(dict(kind='start',mode='drive',gesture='again',arm_id=10,start_ms=500,release_ms=300,speed=2000))
+  self.b.base_remote.hold['updated']-=1;self.b.base_remote.watchdog()
+  self.assertEqual(self.b.port.write.call_args.args[0],b'BEND 10 2\n')
+ def test_smoothing_invalid_parameters_do_not_start_hold(self):
+  self.b.board.update(calibrated=True,rc_smoothing=True)
+  for bad in [-1,2001,True,1.5]:
+   with self.assertRaises(ValueError):self.b.base_remote.action(dict(kind='start',mode='drive',gesture='bad',arm_id=10,start_ms=bad,release_ms=300,speed=2000))
+  self.assertIsNone(self.b.base_remote.hold)
  def test_actual_firmware_lease_replay_bounds_and_timeout(self):
   header=pathlib.Path('firmware/base_remote/DriveLease.h').resolve()
   code=f'#include "{header}"\n#include <cassert>\n'+'''
@@ -110,7 +124,7 @@ int main(){PendingNetworkWrite w;std::string received;
 #include <cassert>
 using String=std::string;
 struct Drive {bool armed=true,holding=true;uint32_t nonce=17,id=23;void stop(){armed=holding=false;nonce=0;id=0;}} drive;
-bool off=false,published=false;uint32_t stopCount=0,enableTicket=0,lastStopAt=0;String lastStop,problem;
+bool releasePending=false;bool off=false,published=false;uint32_t stopCount=0,enableTicket=0,lastStopAt=0;String lastStop,problem;
 void outputsOff(){off=true;}uint32_t millis(){return 100;}uint32_t esp_random(){return 123;}
 void report(){assert(off&&!drive.armed&&!drive.holding&&problem=="test");published=true;}
 struct Recorder {void event(const char*,const char*,uint32_t,uint32_t session,uint32_t hold){assert(off&&published);assert(session==17&&hold==23);}} recorder;

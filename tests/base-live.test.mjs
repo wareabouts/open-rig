@@ -29,11 +29,12 @@ test('steering mixes rates and mode changes terminate the hold',async()=>{
 });
 test('actual keyboard handler accepts WASD on speed slider but not text fields',()=>{
  const src=fs.readFileSync('usb_web/studio.js','utf8');const start=src.indexOf("document.addEventListener('keydown',e=>{");const end=src.indexOf("document.addEventListener('keyup'",start);
- let handler;const pressed=[];const speed={closest:()=>true};const drawer={hidden:true};
- const ctx=vm.createContext({document:{addEventListener:(type,fn)=>handler=fn},baseRemote:{active:true,press:k=>pressed.push(k)},$:id=>id==='base-speed'?speed:drawer,isField:e=>e.target.closest(),globalStop(){}});
+ let handler;const pressed=[];const speed={closest:()=>true},ramp={closest:()=>true};const drawer={hidden:true};
+ const ctx=vm.createContext({document:{addEventListener:(type,fn)=>handler=fn},baseRemote:{active:true,press:k=>pressed.push(k)},$:id=>id==='base-speed'?speed:id==='base-start-ramp'?ramp:drawer,isField:e=>e.target.closest(),globalStop(){}});
  vm.runInContext(src.slice(start,end),ctx);
  const event={key:'w',code:'KeyW',target:speed,preventDefault(){},repeat:false};handler(event);assert.deepEqual(pressed,['w']);
- handler({...event,target:{closest:()=>true}});handler({...event,ctrlKey:true});assert.deepEqual(pressed,['w']);
+ handler({...event,target:ramp});assert.deepEqual(pressed,['w','w']);
+ handler({...event,target:{closest:()=>true}});handler({...event,ctrlKey:true});assert.deepEqual(pressed,['w','w']);
 });
 
 test('a Stop and ready transition cancels held keys instead of resuming motion',async()=>{
@@ -44,7 +45,7 @@ test('a Stop and ready transition cancels held keys instead of resuming motion',
  const updates=f.calls.filter(c=>c.body?.kind==='update').length;
  await f.timers.find(t=>t.ms===75).fn();assert.equal(f.calls.filter(c=>c.body?.kind==='update').length,updates);
  f.control.release('w');f.control.press('w');await new Promise(r=>setImmediate(r));
- assert.equal(f.calls.at(-1).body.arm_id,2);
+ assert.equal(f.calls.filter(c=>c.body?.kind==='start').at(-1).body.arm_id,2);
 });
 
 test('firmware faults are visible beside controls and clear after recovery',async()=>{
@@ -79,4 +80,15 @@ test('a recoverable encoder gap keeps the held control active and clears on reco
  assert.match(f.get('base-diagnostics').textContent,/uncertain across a missed reading/);
  f.board.encoder_sample_ok=true;await f.timers.find(t=>t.ms===250).fn();await f.timers.find(t=>t.ms===75).fn();
  assert.equal(f.calls.at(-1).body.kind,'update');
+});
+
+test('smoothing settings reach the hold and only a normal release requests a ramp',async()=>{
+ const f=fixture();f.board.rc_smoothing=true;await new Promise(r=>setImmediate(r));await f.timers.find(t=>t.ms===250).fn();f.control.setActive(true);
+ f.get('base-start-ramp').value='1000';f.get('base-release-ramp').value='300';f.get('base-speed').value='2000';
+ f.control.press('w');await new Promise(r=>setImmediate(r));
+ const start=f.calls.find(c=>c.body?.kind==='start').body;assert.equal(start.start_ms,1000);assert.equal(start.release_ms,300);assert.equal(start.speed,2000);
+ assert.equal(f.calls.at(-1).body.kind,'update'); // First command need not wait for the 75 ms timer.
+ f.control.release('w');assert.equal(f.calls.at(-1).body.smooth,true);
+ f.control.stop();assert.equal(f.calls.at(-1).body.kind,'stop'); // Cancel a release ramp on blur/Stop.
+ f.control.press('w');await new Promise(r=>setImmediate(r));f.control.release('w',false);assert.equal(f.calls.at(-1).body.smooth,false);
 });

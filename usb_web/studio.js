@@ -135,7 +135,7 @@ $('play').onclick=()=>{if(!commitEditor()||!canPreview())return;if(elapsed>=tota
 $('pause').onclick=()=>stopPreview('Rehearsal paused · press Rehearse to resume');
 $('sim-stop').onclick=()=>stopPreview();
 for(const id of ['base-speed','aim-speed'])$(id).oninput=()=>$(id+'-value').textContent=$(id).value+(id==='base-speed'?(baseRemote?.active?' steps/s':' m/s'):'°/s');
-document.querySelectorAll('[data-drive]').forEach(b=>{const k={forward:'w',back:'s',left:'a',right:'d'}[b.dataset.drive];b.onpointerdown=e=>{if(baseRemote?.active){if(e.button!==0)return;b.setPointerCapture(e.pointerId);baseRemote.press(k);return;}if(playing||returning||!referenced)return;b.setPointerCapture(e.pointerId);keys.add(k);};for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{keys.delete(k);baseRemote?.release(k);});});
+document.querySelectorAll('[data-drive]').forEach(b=>{const k={forward:'w',back:'s',left:'a',right:'d'}[b.dataset.drive];b.onpointerdown=e=>{if(baseRemote?.active){if(e.button!==0)return;b.setPointerCapture(e.pointerId);baseRemote.press(k);return;}if(playing||returning||!referenced)return;b.setPointerCapture(e.pointerId);keys.add(k);};for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{keys.delete(k);baseRemote?.release(k,event==='pointerup');});});
 $('aim-pad').onpointerdown=e=>{if(baseRemote?.active)return;if(playing||returning||!referenced)return;e.preventDefault();$('aim-pad').focus();$('aim-pad').setPointerCapture(e.pointerId);aimPoint(e);};
 function aimPoint(e){const r=$('aim-pad').getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/60,y=(e.clientY-r.top-r.height/2)/60,n=Math.max(1,Math.hypot(x,y));aim={x:x/n,y:y/n};drawAim();}
 $('aim-pad').onpointermove=e=>{if($('aim-pad').hasPointerCapture(e.pointerId))aimPoint(e);};
@@ -143,7 +143,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('aim-pad').
 const isField=e=>e.target.closest('input,textarea,select,[contenteditable]');
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();globalStop();return;}
-  if(isField(e)&&!(baseRemote?.active&&e.target===$('base-speed')))return;
+  if(isField(e)&&!(baseRemote?.active&&['base-speed','base-start-ramp','base-release-ramp'].some(id=>e.target===$(id))))return;
   if(baseRemote?.active&&(e.ctrlKey||e.metaKey||e.altKey))return;
   if(baseRemote?.active){if(e.code==='Space'){e.preventDefault();globalStop();return;}const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)&&$('drawer').hidden){e.preventDefault();if(!e.repeat)baseRemote.press(k);}return;}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();return;}

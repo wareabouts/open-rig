@@ -10,14 +10,15 @@ class BaseRemote:
         self.closed = deque(maxlen=512)
         self.counter = 0
 
-    def end(self, gesture=None):
+    def end(self, gesture=None, smooth=False):
         if gesture and gesture not in self.closed:
             self.closed.append(gesture)
         if self.hold and (gesture is None or gesture == self.hold['gesture']):
             old, self.hold = self.hold, None
             self.closed.append(old['gesture'])
             if self.bridge.port:
-                self.bridge._write(f"BEND {old['arm']} {old['id']}")
+                command="BRELEASE" if smooth and old.get("smooth") else "BEND"
+                self.bridge._write(f"{command} {old['arm']} {old['id']}")
 
     def watchdog(self):
         if self.hold and time.monotonic()-self.hold['updated'] >= .3:
@@ -34,7 +35,7 @@ class BaseRemote:
             if kind=='end':
                 if not isinstance(gesture,str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,64}',gesture):
                     raise ValueError('Invalid base hold. Release and try again.')
-                self.end(gesture); return
+                self.end(gesture, smooth=data.get("smooth") is True); return
             now=time.monotonic()
             if b.usb!='connected' or b.board.get('firmware')!='base-remote-v1' or now-b.updated>.5:
                 self.end();raise ValueError('Connect the rig with base remote firmware and wait for fresh status.')
@@ -67,10 +68,17 @@ class BaseRemote:
                     raise ValueError('Release the previous control before starting another hold.')
                 if mode=='drive' and not b.board.get('calibrated'):
                     raise ValueError('Complete both wheel-direction checks before driving.')
+                smoothing = mode=='drive' and b.board.get('rc_smoothing') and 'start_ms' in data
+                suffix = ''
+                if smoothing:
+                    start, release, speed = (data.get(k) for k in ('start_ms','release_ms','speed'))
+                    if not all(type(v) is int for v in (start,release,speed)) or not (0<=start<=2000 and 0<=release<=2000 and 25<=speed<=10000):
+                        raise ValueError('Choose ramp times from 0 to 2 seconds and a speed from 25 to 10000 steps/s.')
+                    suffix=f' {start} {release} {speed}'
                 self.counter=max(self.counter,int(b.board.get('hold_id',0)))+1
                 if self.counter>=2**31:raise ValueError('Restart the bridge before another hold.')
-                self.hold=dict(gesture=gesture,id=self.counter,arm=b.board['arm_id'],sequence=0,updated=now,mode=mode)
-                b._write(f"BSTART {self.hold['arm']} {self.counter} {dict(drive=1,left=2,right=3)[mode]}")
+                self.hold=dict(gesture=gesture,id=self.counter,arm=b.board['arm_id'],sequence=0,updated=now,mode=mode,smooth=smoothing)
+                b._write(f"BSTART {self.hold['arm']} {self.counter} {dict(drive=1,left=2,right=3)[mode]}{suffix}")
                 b.event('Base '+mode+' hold started.')
                 return
             h=self.hold

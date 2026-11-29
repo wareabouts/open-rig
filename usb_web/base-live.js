@@ -12,16 +12,26 @@ for(const label of section.querySelectorAll('label'))label.style.cssText='displa
 const setup=document.createElement('button');setup.textContent='Wheel directions';setup.title='Open physical wheel-direction calibration in Settings';setup.onclick=()=>openSettings('base-direction-settings');document.querySelector('.manual-actions').append(setup);
 const status=document.createElement('p');status.id='base-live-status';status.className='muted';status.style.gridColumn='1 / -1';status.setAttribute('role','status');document.getElementById('manual-overlay').querySelector('.manual-title').after(status);
 
-let board={},age=Infinity,connected=false,hold=null,busy=false,requesting=false,initial=true,keys=new Set();
+const smoothing=document.createElement('div');smoothing.id='base-smoothing';smoothing.hidden=true;
+smoothing.innerHTML='<label for="base-start-ramp">Start ramp <output id="base-start-ramp-value"></output></label><input id="base-start-ramp" type="range" min="0" max="2000" step="50" value="1000"><label for="base-release-ramp">Release ramp <output id="base-release-ramp-value"></output></label><input id="base-release-ramp" type="range" min="0" max="2000" step="50" value="300"><p class="muted" id="base-ramp-help">Ramp changes apply on the next press. Stop is immediate.</p><p class="muted" id="base-rate-readout" aria-live="off"></p>';
+speed.after(smoothing);
+for(const id of ['base-start-ramp','base-release-ramp']){
+ const input=document.getElementById(id);input.title=id==='base-start-ramp'?'Time from zero to selected speed':'Time from release to stopped; Stop bypasses this ramp';
+ try{const saved=localStorage.getItem(id);if(saved!==null&&Number.isInteger(Number(saved))&&Number(saved)>=0&&Number(saved)<=2000)input.value=saved;}catch{}
+ const refresh=()=>{document.getElementById(id+'-value').textContent=Number(input.value)===0?'Immediate':(Number(input.value)/1000).toFixed(2)+' s';};
+ refresh();input.oninput=()=>{refresh();try{localStorage.setItem(id,input.value);}catch{}};
+}
+
+let board={},age=Infinity,connected=false,hold=null,busy=false,requesting=false,initial=true,releaseOutstanding=false,keys=new Set();
 const message=text=>{if(/failed to fetch|load failed/i.test(text))text='Control bridge unavailable. Reconnect using the ESP32 chip; use the physical Stop if needed.';$('message').textContent=text;document.getElementById('drive-message').textContent=text;};
 function rateLimit(){const n=Number(board.max_step_rate);return Number.isInteger(n)&&n>0?Math.min(n,10000):200;}
 function ready(){return connected&&age<.5&&board.armed&&board.status_fresh;}
-function stopHold(){const h=hold;hold=null;keys.clear();if(h)api('/api/base',{kind:'end',gesture:h.gesture}).catch(e=>message(e.message));}
+function stopHold(smooth=false){const h=hold;hold=null;keys.clear();if(h)api('/api/base',{kind:'end',gesture:h.gesture,smooth:smooth===true}).catch(e=>message(e.message));else if(smooth!==true&&releaseOutstanding)api('/api/base',{kind:'stop'}).catch(e=>message(e.message));releaseOutstanding=smooth===true&&!!h;}
 async function start(mode){
  if(hold||requesting||!ready()){if(!ready()){keys.clear();message(board.error||'Waiting for the rig. Connect using the ESP32 chip.');}return;}
  if(mode==='drive'&&!board.calibrated){keys.clear();message('First test both wheels and save their forward directions.');return;}
- const h={gesture:crypto.randomUUID(),mode,sequence:0,started:false};hold=h;requesting=true;
- try{await api('/api/base',{kind:'start',gesture:h.gesture,mode,arm_id:board.arm_id});if(hold===h){h.started=true;message('');}else await api('/api/base',{kind:'end',gesture:h.gesture});}
+ releaseOutstanding=false;const h={gesture:crypto.randomUUID(),mode,sequence:0,started:false};hold=h;requesting=true;
+ try{await api('/api/base',{kind:'start',gesture:h.gesture,mode,arm_id:board.arm_id,...(mode==='drive'&&board.rc_smoothing?{start_ms:Number(document.getElementById('base-start-ramp').value),release_ms:Number(document.getElementById('base-release-ramp').value),speed:Number(speed.value)}:{})});if(hold===h){h.started=true;message('');send();}else await api('/api/base',{kind:'end',gesture:h.gesture});}
  catch(e){if(hold===h)stopHold();message(e.message);}finally{requesting=false;}
 }
 async function send(){
@@ -48,6 +58,9 @@ let polling=false,lastFault='';
 async function poll(){if(polling||document.hidden)return;polling=true;try{
  const s=await api('/api/state');const previousArm=board.arm_id;board=s.board||{};if(hold&&previousArm!==board.arm_id)stopHold();age=s.board_age??Infinity;connected=s.usb==='connected'&&board.firmware==='base-remote-v1';
  if(connected)await api('/api/action',{action:'heartbeat'});
+ smoothing.hidden=!active;for(const id of ['base-start-ramp','base-release-ramp'])document.getElementById(id).disabled=!board.rc_smoothing;
+ document.getElementById('base-ramp-help').textContent=board.rc_smoothing?'Ramp changes apply on the next press. Stop is immediate.':connected?'Connect USB to install firmware with adjustable ramps.':'Connect the rig to adjust ramps.';
+ document.getElementById('base-rate-readout').textContent=connected?`Pulse rate L ${board.left_rate??0} / R ${board.right_rate??0} steps/s${board.releasing?' · slowing to stop':''}`:'';
  if(active){speed.max=String(rateLimit());speed.title='Live speed range: 25–'+rateLimit()+' steps/s';if(Number(speed.value)>rateLimit()){stopHold();speed.value=String(rateLimit());document.getElementById('base-speed-value').textContent=speed.value+' steps/s';}}
  $('state').textContent=!connected?'Connect base firmware':age>.5?'Status stale':board.armed?'Ready':'Stopped';
  $('calibration').textContent=board.calibrated?'Directions confirmed':'Directions unconfirmed';
@@ -76,7 +89,7 @@ return {
  refresh,
  get active(){return active;},
  press(k){if(!active)return;keys.add(k);if(!hold)start('drive');},
- release(k){keys.delete(k);if(!keys.size)stopHold();},
+ release(k,smooth=true){const held=keys.delete(k);if(held&&!keys.size)stopHold(smooth);},
  stop:stopHold,
  setActive(value){if(value===active)return;stopHold();if(active)api('/api/base',{kind:'stop'}).catch(e=>message(e.message));active=value;
  if(value){simSpeed=speed.value;Object.assign(speed,{min:'25',max:String(rateLimit()),step:'25',value:'200'});}else Object.assign(speed,{min:'.05',max:'1',step:'.05',value:simSpeed});
@@ -87,7 +100,7 @@ return {
  document.getElementById('drive-message').textContent='';
  document.getElementById('base-live-tab').setAttribute('aria-pressed',String(value));
  for(const id of ['reference','return-home','capture','aim-pad','aim-speed','live-tab'])document.getElementById(id).disabled=value;
- status.hidden=!value;document.getElementById('manual-overlay').dataset.live=String(value);document.getElementById('reference-status').hidden=value;refresh();onModeChange();if(value&&connected&&!board.calibrated)openSettings('base-direction-settings');
+ smoothing.hidden=!value;status.hidden=!value;document.getElementById('manual-overlay').dataset.live=String(value);document.getElementById('reference-status').hidden=value;refresh();onModeChange();if(value&&connected&&!board.calibrated)openSettings('base-direction-settings');
  }
 };
 }

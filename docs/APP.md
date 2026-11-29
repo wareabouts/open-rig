@@ -1,5 +1,11 @@
 # 🎛 Rig control app
 
+**November 28 base bench update:** Remote Control now has a Simulated / Live base switch on
+the existing controls, with wheel-direction checks in Settings and base-only firmware. See
+[BASE-LIVE.md](BASE-LIVE.md) for the current pin map, physical-arm gate and test
+limits. The route preview and path playback remain simulated. Older statements
+below about no base executor predate this opt-in bench mode.
+
 This app prepares camera moves before the wheeled tripod is assembled. **Remote Control**, **Posed Path**, and **Shitty Cameraman** share an orbitable 3D preview. Base controls and all path playback are simulated. Live USB gimbal controls are an explicit panel within Remote Control; only that panel sends joystick commands.
 
 ## Workspaces

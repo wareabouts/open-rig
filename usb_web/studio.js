@@ -1,3 +1,5 @@
+import {mountBaseRemote} from './base-live.js';
+let baseRemote=null;
 import {mountCameraTrack} from './camera-track-editor.js';
 import {createWorkspaceStore} from './workspace-store.mjs';
 import {mountTeaching} from './teaching.js';
@@ -64,7 +66,7 @@ function render(){
   for(const id of ['pan','tilt','roll'])$(id).closest('label').hidden=true;$('update-aim').hidden=true;
   $('point-heading').disabled=playing||(doc.rig.baseMode==='follow'&&p?.motion!=='pivot');$('point-heading').title=doc.rig.baseMode==='follow'?'Derived from path; choose an axle turn or keyed rotation to edit.':'Set the keyed base heading.';
   $('reference-status').textContent=home?'Home set · +Y forward':referenced?'Scene origin':'Set Home to drive';
-  renderPose();renderPlayback();graphView?.render(elapsed);cameraTrackView?.render();
+  renderPose();renderPlayback();graphView?.render(elapsed);cameraTrackView?.render();baseRemote?.refresh();
 }
 function commitEditor(){
   const p=doc.points.find(p=>p.id===selected);if(!p||!pendingEditor)return true;
@@ -132,9 +134,9 @@ $('go-start').onclick=()=>{if(!commitEditor())return;stopPreview('Preview return
 $('play').onclick=()=>{if(!commitEditor()||!canPreview())return;if(elapsed>=total(doc))elapsed=0;pose=sample(doc,elapsed).pose;referenced=true;playing=true;keys.clear();frames=[];captureShot=clone(doc);render();receipt('Rehearsal started · no hardware movement');};
 $('pause').onclick=()=>stopPreview('Rehearsal paused · press Rehearse to resume');
 $('sim-stop').onclick=()=>stopPreview();
-for(const id of ['base-speed','aim-speed'])$(id).oninput=()=>$(id+'-value').textContent=$(id).value+(id==='base-speed'?' m/s':'°/s');
-document.querySelectorAll('[data-drive]').forEach(b=>{const k={forward:'w',back:'s',left:'a',right:'d'}[b.dataset.drive];b.onpointerdown=e=>{if(playing||returning||!referenced)return;b.setPointerCapture(e.pointerId);keys.add(k);};for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(k));});
-$('aim-pad').onpointerdown=e=>{if(playing||returning||!referenced)return;e.preventDefault();$('aim-pad').focus();$('aim-pad').setPointerCapture(e.pointerId);aimPoint(e);};
+for(const id of ['base-speed','aim-speed'])$(id).oninput=()=>$(id+'-value').textContent=$(id).value+(id==='base-speed'?(baseRemote?.active?' steps/s':' m/s'):'°/s');
+document.querySelectorAll('[data-drive]').forEach(b=>{const k={forward:'w',back:'s',left:'a',right:'d'}[b.dataset.drive];b.onpointerdown=e=>{if(baseRemote?.active){if(e.button!==0)return;b.setPointerCapture(e.pointerId);baseRemote.press(k);return;}if(playing||returning||!referenced)return;b.setPointerCapture(e.pointerId);keys.add(k);};for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{keys.delete(k);baseRemote?.release(k);});});
+$('aim-pad').onpointerdown=e=>{if(baseRemote?.active)return;if(playing||returning||!referenced)return;e.preventDefault();$('aim-pad').focus();$('aim-pad').setPointerCapture(e.pointerId);aimPoint(e);};
 function aimPoint(e){const r=$('aim-pad').getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/60,y=(e.clientY-r.top-r.height/2)/60,n=Math.max(1,Math.hypot(x,y));aim={x:x/n,y:y/n};drawAim();}
 $('aim-pad').onpointermove=e=>{if($('aim-pad').hasPointerCapture(e.pointerId))aimPoint(e);};
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('aim-pad').addEventListener(ev,()=>{aim={x:0,y:0};drawAim();});
@@ -142,12 +144,13 @@ const isField=e=>e.target.closest('input,textarea,select,[contenteditable]');
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();globalStop();return;}
   if(isField(e))return;
+  if(baseRemote?.active){if(e.code==='Space'){e.preventDefault();globalStop();return;}const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)&&$('drawer').hidden){e.preventDefault();if(!e.repeat)baseRemote.press(k);}return;}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();return;}
   if(e.code==='Space'&&$('drawer').hidden&&$('live-panel').hidden&&['plan','sequence'].includes(workspace)){e.preventDefault();if(e.repeat)return;if(playing)$('pause').click();else $('play').click();return;}
   if(!$('live-panel').hidden||!['plan','remote'].includes(workspace)||playing||returning||!referenced||!$('drawer').hidden)return;
   const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)||(e.target===$('aim-pad')&&e.key.startsWith('Arrow'))){e.preventDefault();keys.add(k);}
 });
-document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+document.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());baseRemote?.release(e.key.toLowerCase());});
 window.addEventListener('blur',()=>{keys.clear();aim={x:0,y:0};drawAim();if(playing||returning)stopPreview('Simulation paused because the window lost focus');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();if(playing||returning)stopPreview('Simulation paused while the page is hidden');}});
 let previous=performance.now();
@@ -156,20 +159,20 @@ function tick(now){
  if(['plan','remote','sequence'].includes(workspace)){
   if(playing){elapsed+=dt;let result=sample(doc,elapsed);pose=result.pose;if(result.done){if($('repeat').checked){elapsed=0;pose=sample(doc,0).pose;receipt('Preview loop restarted · simulated reset to A');}else{elapsed=total(doc);playing=false;render();receipt('Rehearsal complete · no hardware movement');}}graphView?.setTime(elapsed);cameraTrackView?.setTime(elapsed);}
   else if(returning){returning.t+=dt;const result=sample(returning.doc,returning.t);pose=result.pose;if(result.done){returning=null;receipt('Returned to origin · simulation only');}}
-  else if(referenced&&workspace!=='sequence'&&$('live-panel').hidden){const old=pose,base=manualStep(old,Number(keys.has('w'))-Number(keys.has('s')),Number(keys.has('d'))-Number(keys.has('a')),dt,Number($('base-speed').value),doc.rig);pose=stepManual(pose,Number(keys.has('w'))-Number(keys.has('s')),Number(keys.has('d'))-Number(keys.has('a')),aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')),aim.y+Number(keys.has('arrowdown'))-Number(keys.has('arrowup')),dt,Number($('base-speed').value),Number($('aim-speed').value));Object.assign(pose,{x:base.x,y:base.y,heading:base.heading});if(doc.rig.aimMode==='world'){manualAim??=doc.rig.worldAim;manualAim+=(aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*Number($('aim-speed').value)*dt;pose.pan=manualAim-pose.heading;}else if(doc.rig.aimMode==='pov'){manualAim??=old.pan;manualAim+=(aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*Number($('aim-speed').value)*dt;const desired=pose.heading+manualAim,current=old.heading+old.pan,delta=((desired-current+540)%360)-180;pose.pan=current+delta*(1-Math.exp(-dt/(doc.rig.followTime||.6)))-pose.heading;}else if(doc.rig.aimMode==='target'&&pose.tx!==undefined){const dx=pose.tx-pose.x,dy=pose.ty-pose.y;pose.pan=Math.atan2(dx,dy)*180/Math.PI-pose.heading;pose.tilt=Math.atan2(pose.tz-1.1,Math.hypot(dx,dy))*180/Math.PI;}}
+  else if(!baseRemote?.active&&referenced&&workspace!=='sequence'&&$('live-panel').hidden){const old=pose,base=manualStep(old,Number(keys.has('w'))-Number(keys.has('s')),Number(keys.has('d'))-Number(keys.has('a')),dt,Number($('base-speed').value),doc.rig);pose=stepManual(pose,Number(keys.has('w'))-Number(keys.has('s')),Number(keys.has('d'))-Number(keys.has('a')),aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')),aim.y+Number(keys.has('arrowdown'))-Number(keys.has('arrowup')),dt,Number($('base-speed').value),Number($('aim-speed').value));Object.assign(pose,{x:base.x,y:base.y,heading:base.heading});if(doc.rig.aimMode==='world'){manualAim??=doc.rig.worldAim;manualAim+=(aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*Number($('aim-speed').value)*dt;pose.pan=manualAim-pose.heading;}else if(doc.rig.aimMode==='pov'){manualAim??=old.pan;manualAim+=(aim.x+Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*Number($('aim-speed').value)*dt;const desired=pose.heading+manualAim,current=old.heading+old.pan,delta=((desired-current+540)%360)-180;pose.pan=current+delta*(1-Math.exp(-dt/(doc.rig.followTime||.6)))-pose.heading;}else if(doc.rig.aimMode==='target'&&pose.tx!==undefined){const dx=pose.tx-pose.x,dy=pose.ty-pose.y;pose.pan=Math.atan2(dx,dy)*180/Math.PI-pose.heading;pose.tilt=Math.atan2(pose.tz-1.1,Math.hypot(dx,dy))*180/Math.PI;}}
   renderPose(now-lastFrame>100);
   if(now-lastFrame>100){renderPlayback();if(playing)frames.push({t:elapsed,pose:clone(pose)});frames=frames.slice(-18000);lastFrame=now;}
  }requestAnimationFrame(tick);
 }requestAnimationFrame(tick);
 async function api(path,body,retry=true){if(!token&&path!=='/api/session')token=(await api('/api/session')).token;const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Session-Token':token||'',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});if(r.status===403&&retry&&path!=='/api/session'){token=null;return api(path,body,false);}const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
 
-async function globalStop(){stopPreview('Stopped rehearsal; requesting hardware Stop if connected');try{if(token&&snapshot?.usb==='connected'){await api('/api/action',{action:'stop'});receipt('Stop requested from ESP32 · verify the rig has stopped');}else receipt('Preview stopped · no connected ESP32');}catch{receipt("Couldn't deliver Stop: USB bridge unavailable. Use the physical stop or power off the rig if it is moving.",true);}}
+async function globalStop(){baseRemote?.stop();stopPreview('Stopped rehearsal; requesting hardware Stop if connected');try{if(token&&snapshot?.usb==='connected'){await api('/api/action',{action:'stop'});receipt('Stop requested from ESP32 · verify the rig has stopped');}else receipt('Preview stopped · no connected ESP32');}catch{receipt("Couldn't deliver Stop: USB bridge unavailable. Use the physical stop or power off the rig if it is moving.",true);}}
 $('global-stop').onclick=globalStop;
 async function closeLive(){if($('live-panel').hidden)return;await globalStop();$('live-frame').removeAttribute('src');$('live-panel').hidden=true;document.querySelector('.preview-viewport').append($('camera-monitor'));}
 async function showWorkspace(next){
  if(!commitEditor())return;
  saveView();await closeLive();stopPreview('Workspace changed · simulation only');
- if(next==='live'){workspace='remote';document.body.dataset.workspace='remote';$('live-panel').hidden=false;$('live-frame').src='/live.html';}
+ if(next==='live'){workspace='remote';document.body.dataset.workspace='remote';$('live-panel').hidden=false;$('live-frame').title='Live ESP32 gimbal controls';$('live-frame').src='/live.html';$('live-panel').querySelector('.live-warning').textContent='Live gimbal control · base and planned motion remain simulated.';}
  else {
   workspace=next;
   if(['plan','sequence'].includes(next)&&next!==docMode){persist();key=next==='sequence'?'open-gimbal-route-v1':'open-gimbal-shot-v1';docMode=next;corruptDraft=false;try{doc=store.load(key,validate)||blank();}catch{corruptDraft=true;doc=blank();receipt('Saved workspace could not be loaded. Import a backup to recover it.',true);}doc.rig={...rigDefaults,baseMode:next==='sequence'?'keyed':'follow',...doc.rig};if(doc.rig.autoTiming===undefined){doc.rig.autoTiming=true;doc.rig.direction='forward';if(next==='sequence')doc.rig.baseMode='keyed';}selected=null;elapsed=0;history=[];}
@@ -179,15 +182,15 @@ async function showWorkspace(next){
  document.querySelector('.preview-viewport').append($('camera-monitor'));if(next==='live')$('live-panel').append($('camera-monitor'));
  render();if(next==='sequence')receipt('Editing the preserved route draft · Posed Path returns to your other shot.');if(doc.rig.autoTiming!==false&&motionPlan(doc)?.requiredScale>1.001)change('Adjusted route timing',()=>{});
 }
-$('plan-tab').onclick=()=>showWorkspace('plan');$('remote-tab').onclick=()=>showWorkspace('remote');$('sequence-tab').onclick=()=>showWorkspace('cameraman');$('live-tab').onclick=()=>showWorkspace('live');
-const closeButton=document.createElement('button');closeButton.id='close-live';closeButton.textContent='Close live gimbal controls';closeButton.onclick=closeLive;$('live-panel').prepend(closeButton);
-function openSettings(section){$('drawer').hidden=false;keys.clear();aim={x:0,y:0};if(playing||returning)stopPreview('Simulation paused for settings');if(section)$(section).scrollIntoView({block:'start'});}
+$('plan-tab').onclick=()=>showWorkspace('plan');$('remote-tab').onclick=()=>showWorkspace('remote');$('sequence-tab').onclick=()=>showWorkspace('cameraman');$('live-tab').onclick=()=>showWorkspace('live');$('base-live-tab').onclick=async()=>{const enable=!baseRemote.active;if(enable)await showWorkspace('remote');baseRemote.setActive(enable);};
+const closeButton=document.createElement('button');closeButton.id='close-live';closeButton.textContent='Close live controls';closeButton.onclick=closeLive;$('live-panel').prepend(closeButton);
+function openSettings(section){baseRemote?.stop();$('drawer').hidden=false;keys.clear();aim={x:0,y:0};if(playing||returning)stopPreview('Simulation paused for settings');if(section)$(section).scrollIntoView({block:'start'});}
 $('settings').onclick=()=>{if($('drawer').hidden)openSettings();else $('drawer').hidden=true;};
 document.addEventListener('open-settings',e=>openSettings(e.detail));
 $('view-poses').onclick=()=>openSettings('pose-library');
 $('gimbal-status').onclick=()=>openSettings();
 $('manual-collapse').onclick=()=>{const collapsed=$('manual-overlay').classList.toggle('collapsed');$('manual-collapse').textContent=collapsed?'+':'−';$('manual-collapse').setAttribute('aria-label',collapsed?'Expand controls':'Collapse controls');};
-$('close-settings').onclick=()=>$('drawer').hidden=true;
+$('close-settings').onclick=()=>{baseRemote?.stop();$('drawer').hidden=true;};
 $('open-live').onclick=()=>{$('drawer').hidden=true;showWorkspace('live');};
 function download(name,value,type='application/json'){const url=URL.createObjectURL(new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('export').onclick=()=>{if(commitEditor()){download('gimbal-shot.json',doc);receipt('Shot export prepared · check browser downloads');}};
@@ -249,6 +252,7 @@ try {
 setInterval(()=>{if(playing&&captureShot)try{localStorage.setItem('open-gimbal-capture',JSON.stringify({version:1,kind:'simulation',shot:captureShot,frames}));}catch{}},1000);
 mountCameraMonitor();
 mountTeaching({api,openSettings});
+baseRemote=mountBaseRemote({api,openSettings,onModeChange:()=>{keys.clear();aim={x:0,y:0};receipt(baseRemote?.active?'Live base controls · route preview remains simulated':'Simulated controls · no hardware movement');}});
 cameraTrackView=mountCameraTrack($('graph-editor'),{getDoc:()=>doc,getTime:()=>elapsed,change:(message,fn)=>{if(commitEditor())return change(message,fn);},isPlaying:()=>playing,scrub:t=>{if(!commitEditor())return;elapsed=t;pose=sample(doc,t).pose;render();}});cameraTrackView.render();
 mountConnections({api,openSettings,openLive:()=>showWorkspace('live'),getSnapshot:()=>snapshot});
 cameraman=mountCameraman({getPose:()=>pose,getRig:()=>doc.rig,onPose:p=>{pose=p;renderPose();}});

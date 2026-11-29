@@ -67,7 +67,7 @@ def provision(bridge, ssid, password):
         identity = bridge.board.get('rig_id','')
         if bridge.usb != 'connected' or bridge.transport != 'usb' or not re.fullmatch('[a-f0-9]{12}',identity):
             raise ValueError('Connect USB with the Wi-Fi bridge firmware first. Current firmware must report a rig ID.')
-        if bridge.board.get('moving') or bridge.hold:
+        if bridge.board.get('moving') or bridge.board.get('armed') or bridge.hold:
             raise ValueError('Stop motion before changing network settings.')
         key = paired().get(identity) or secrets.token_hex(32)
         # Persist before sending so a page/process failure cannot orphan the device key.

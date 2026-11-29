@@ -1,0 +1,104 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include "RigNetwork.h"
+#include "DriveLease.h"
+// Physical left/right viewed from behind, facing between front legs.
+// Swapped from November 28 diagnostic labels at the operator's request.
+constexpr int STEP[2]={27,16},DIR[2]={12,2},EN[2]={26,17};
+TwoWire buses[2]={TwoWire(0),TwoWire(1)}; // left bus 13/14; right bus 15/4 + OLED
+Adafruit_SSD1306 oled(128,64,&buses[1],-1,50000,50000);
+RigNetwork network;DriveLease drive;
+hw_timer_t *pulseTimer=nullptr;portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
+volatile uint32_t ticks=0,deadline=0;volatile int rates[2]={0,0};
+volatile bool running=false;volatile int trip=0;volatile int32_t pulses[2]={0,0};
+bool forwardHigh[2]={false,false},displayReady=false,busReady[2];
+int rawAngle[2]={-1,-1},magnet[2]={-1,-1};int64_t counts[2]={0,0};int previousRaw[2]={-1,-1};
+uint32_t sampled=0,reported=0,lastHeartbeat=0,usbSeen=0,ramped=0,screenAt=0;
+bool sensorOK=false,rawButton=true,stableButton=true,allowArm=false,suppressArm=false;
+uint32_t buttonChanged=0,buttonDown=0;float velocity[2]={0,0};String input,problem="Hold button 1s to arm";
+void ARDUINO_ISR_ATTR timerTick(){
+ static int phase[2]={0,0},direction[2]={0,0};static bool high[2]={false,false};
+ portENTER_CRITICAL_ISR(&mux);ticks++;
+ if(running&&(digitalRead(33)==LOW||int32_t(ticks-deadline)>=0)){
+  trip=digitalRead(33)==LOW?1:2;running=false;rates[0]=rates[1]=0;
+ }
+ for(int i=0;i<2;i++){
+  if(high[i]){digitalWrite(STEP[i],LOW);high[i]=false;}
+  int rate=running?rates[i]:0;
+  if(!rate){digitalWrite(EN[i],HIGH);phase[i]=0;direction[i]=0;continue;}
+  digitalWrite(EN[i],LOW);int sign=rate>0?1:-1;
+  if(direction[i]!=sign){direction[i]=sign;digitalWrite(DIR[i],((sign>0)==forwardHigh[i])?HIGH:LOW);phase[i]=0;continue;}
+  phase[i]+=abs(rate);
+  if(phase[i]>=20000){phase[i]-=20000;digitalWrite(STEP[i],HIGH);high[i]=true;pulses[i]+=sign;}
+ }
+ portEXIT_CRITICAL_ISR(&mux);
+}
+void outputsOff(){portENTER_CRITICAL(&mux);running=false;rates[0]=rates[1]=0;for(int i=0;i<2;i++){digitalWrite(STEP[i],LOW);digitalWrite(EN[i],HIGH);}portEXIT_CRITICAL(&mux);velocity[0]=velocity[1]=0;}
+void stop(const char* why){outputsOff();drive.stop();problem=why;}
+bool registers(TwoWire &b,uint8_t reg,uint8_t *out,size_t n){b.beginTransmission(0x36);b.write(reg);if(b.endTransmission(false))return false;if(b.requestFrom(uint8_t(0x36),n,true)!=n)return false;for(size_t i=0;i<n;i++)out[i]=b.read();return true;}
+void sample(){
+ sampled=millis();sensorOK=true;
+ for(int i=0;i<2;i++){uint8_t v[3];bool ok=busReady[i]&&registers(buses[i],0x0b,v,3);
+  rawAngle[i]=ok?((v[1]<<8)|v[2])&4095:-1;magnet[i]=ok?v[0]:-1;
+  ok=ok&&(magnet[i]&0x38)==0x20;sensorOK&=ok;
+  if(ok&&previousRaw[i]>=0)counts[i]+=(rawAngle[i]-previousRaw[i]+6144)%4096-2048;
+  previousRaw[i]=ok?rawAngle[i]:-1;
+ }
+ if(!sensorOK&&drive.armed)stop("Encoder fault: power off, check cables/magnets");
+}
+void report(){
+ int l,r;int32_t pl,pr;portENTER_CRITICAL(&mux);l=rates[0];r=rates[1];pl=pulses[0];pr=pulses[1];portEXIT_CRITICAL(&mux);
+ String s="{\"protocol\":3,\"firmware\":\"base-remote-v1\",\"gimbal\":\"unavailable\",\"base\":true,\"armed\":"+String(drive.armed?"true":"false")+",\"arm_id\":"+drive.nonce+",\"hold_id\":"+drive.id+",\"calibrated\":"+(drive.calibrated?"true":"false")+",\"status_fresh\":"+(sensorOK?"true":"false")+",\"moving\":"+((l||r)?"true":"false")+",\"left_rate\":"+l+",\"right_rate\":"+r+",\"left_pulses\":"+pl+",\"right_pulses\":"+pr+",\"left_raw\":"+rawAngle[0]+",\"right_raw\":"+rawAngle[1]+",\"left_counts\":"+String((long long)counts[0])+",\"right_counts\":"+String((long long)counts[1])+",\"left_forward_high\":"+(forwardHigh[0]?"true":"false")+",\"right_forward_high\":"+(forwardHigh[1]?"true":"false")+",\"error\":\""+problem+"\",\"rig_id\":\""+network.id+"\",\"wifi_connected\":"+(network.connected()?"true":"false")+",\"wifi_ip\":\""+network.address()+"\"}";
+ Serial.println(s);network.report(s.c_str());reported=millis();
+}
+void command(const String &s,bool usb){
+ if(s=="STOP"||s=="DISCONNECT"){stop("Stopped. Hold button 1s to re-arm");return;}
+ if(usb&&network.owned()&&s!="HELLO")return;
+ if(s=="HELLO"){report();return;}
+ if(s=="HEARTBEAT"){lastHeartbeat=millis();if(usb)usbSeen=millis();return;}
+ if(s.startsWith("WIFI ")&&usb&&!drive.armed){network.provision(s.c_str());return;}
+ unsigned n,id,seq;int mode,l,r;char extra;
+ if(sscanf(s.c_str(),"BCONFIG %d %d %d %c",&l,&r,&mode,&extra)==3&&!drive.armed&&(l==0||l==1)&&(r==0||r==1)&&(mode==0||mode==1)){
+  forwardHigh[0]=l;forwardHigh[1]=r;drive.calibrated=mode;problem=mode?"Directions confirmed. Hold button to arm":"Directions changed. Recheck both wheels";return;
+ }
+ if(!pulseTimer||!sensorOK||millis()-sampled>250||millis()-lastHeartbeat>800)return;
+ if(sscanf(s.c_str(),"BSTART %u %u %d %c",&n,&id,&mode,&extra)==3){
+  if(drive.start(n,id,mode,millis())){problem="";portENTER_CRITICAL(&mux);deadline=ticks+8000;running=true;portEXIT_CRITICAL(&mux);}return;
+ }
+ if(sscanf(s.c_str(),"BEND %u %u %c",&n,&id,&extra)==2){if(n==drive.nonce&&id>=drive.id){outputsOff();drive.end(n,id);}return;}
+ if(sscanf(s.c_str(),"B %u %u %u %d %d %c",&n,&id,&seq,&l,&r,&extra)==5){
+  if(drive.update(n,id,seq,l,r,millis())){portENTER_CRITICAL(&mux);deadline=ticks+8000;portEXIT_CRITICAL(&mux);}
+  else if(!drive.armed)stop("Invalid or expired hold. Re-arm");return;
+ }
+}
+void screen(){
+ if(!displayReady||drive.holding)return;oled.clearDisplay();oled.setTextColor(SSD1306_WHITE);oled.setTextWrap(false);oled.setTextSize(2);oled.setCursor(5,4);oled.print(drive.armed?"ARMED":"DISARMED");oled.setTextSize(1);oled.setCursor(5,28);
+ oled.print(drive.armed?"Press button: STOP":"Hold button 1 sec");oled.setCursor(5,41);oled.print(network.connected()?network.address():"Set Wi-Fi in app");oled.setCursor(5,53);oled.print(drive.calibrated?"Base remote ready":"Check wheel dirs");oled.display();
+}
+void setup(){
+ for(int i=0;i<2;i++){digitalWrite(EN[i],HIGH);pinMode(EN[i],OUTPUT);pinMode(STEP[i],OUTPUT);digitalWrite(STEP[i],LOW);pinMode(DIR[i],OUTPUT);}
+ digitalWrite(32,LOW);pinMode(32,OUTPUT);pinMode(33,INPUT_PULLUP);digitalWrite(25,LOW);pinMode(25,OUTPUT);Serial.begin(115200);
+ busReady[0]=buses[0].begin(13,14,50000);busReady[1]=buses[1].begin(15,4,50000);for(auto &b:buses)b.setTimeOut(5);
+ for(uint8_t a:{uint8_t(0x3c),uint8_t(0x3d)}){buses[1].beginTransmission(a);if(!buses[1].endTransmission()){displayReady=oled.begin(SSD1306_SWITCHCAPVCC,a,false,false);break;}}oled.setRotation(2);
+ pulseTimer=timerBegin(1000000);if(pulseTimer){timerAttachInterrupt(pulseTimer,&timerTick);timerAlarm(pulseTimer,50,true,0);}else problem="Pulse timer unavailable";
+ network.begin();sample();screen();report();
+}
+void loop(){
+ int tr;portENTER_CRITICAL(&mux);tr=trip;trip=0;portEXIT_CRITICAL(&mux);if(tr==1)suppressArm=true;if(tr)stop(tr==1?"Physical stop. Release then hold to re-arm":"Control timeout. Hold button to re-arm");
+ if(millis()-sampled>=50)sample();
+ if(drive.armed&&millis()-lastHeartbeat>800)stop("Controller heartbeat lost. Re-arm");
+ bool value=digitalRead(33);if(value!=rawButton){rawButton=value;buttonChanged=millis();}
+ if(millis()-buttonChanged>=20&&value!=stableButton){stableButton=value;if(!value){buttonDown=millis();allowArm=!drive.armed&&!tr;if(drive.armed){suppressArm=true;stop("Physical stop. Hold again to arm");}}else if(allowArm&&!suppressArm&&millis()-buttonDown>=1000&&sensorOK&&pulseTimer&&millis()-lastHeartbeat<800){drive.arm(esp_random()%2147483646+1);problem="";}if(value)suppressArm=false; }
+ String net=network.poll(millis()-usbSeen<800);if(network.takeLost())stop("Wi-Fi disconnected. Reconnect and re-arm");if(net.length())command(net,false);
+ for(int budget=0;budget<256&&Serial.available();budget++){char c=Serial.read();if(c=='\n'){command(input,true);input="";}else if(c!='\r'){if(input.length()<768)input+=c;else{input="";stop("Serial command too long");}}}
+ if(drive.holding&&millis()-drive.updated>=400)stop("Hold expired. Release controls and re-arm");
+ if(millis()-ramped>=5){float dt=min(uint32_t(20),millis()-ramped)/1000.f;ramped=millis();int target[2]={drive.left,drive.right};
+  for(int i=0;i<2;i++){float d=target[i]-velocity[i],limit=400.f*dt;velocity[i]+=constrain(d,-limit,limit);}
+  portENTER_CRITICAL(&mux);rates[0]=drive.holding?int(velocity[0]):0;rates[1]=drive.holding?int(velocity[1]):0;portEXIT_CRITICAL(&mux);
+ }
+ digitalWrite(25,drive.armed?HIGH:LOW);
+ if(millis()-reported>=100)report();if(millis()-screenAt>=1000&&!drive.holding){screenAt=millis();screen();}
+ delay(1);
+}

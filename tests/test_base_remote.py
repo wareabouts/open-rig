@@ -1,0 +1,83 @@
+import pathlib
+import subprocess
+import tempfile
+import time
+import unittest
+from unittest.mock import Mock
+from usb_bridge_server import Bridge
+
+class BaseRemoteTests(unittest.TestCase):
+ def setUp(self):
+  self.b=Bridge();self.b.stop_event.set();self.b.record=Mock();self.b.port=Mock();self.b.usb='connected'
+  self.b.updated=self.b.browser_seen=time.monotonic()
+  self.b.board=dict(firmware='base-remote-v1',armed=True,arm_id=10,hold_id=0,status_fresh=True,calibrated=False)
+ def start(self,mode='left',gesture='g'):
+  self.b.base_remote.action(dict(kind='start',mode=mode,gesture=gesture,arm_id=10))
+ def test_requires_calibration_for_drive_but_allows_single_wheel_test(self):
+  with self.assertRaises(ValueError):self.start('drive')
+  self.start();self.assertIn(b'BSTART 10 1 2\n',[c.args[0] for c in self.b.port.write.call_args_list])
+ def test_release_before_start_blocks_late_start(self):
+  self.b.base_remote.action(dict(kind='end',gesture='g'))
+  with self.assertRaises(ValueError):self.start()
+  self.b.port.write.assert_not_called()
+ def test_cross_wheel_test_command_ends_hold(self):
+  self.start()
+  with self.assertRaises(ValueError):self.b.base_remote.action(dict(kind='update',gesture='g',sequence=1,left=100,right=1))
+  self.assertIsNone(self.b.base_remote.hold)
+  self.assertEqual(self.b.port.write.call_args.args[0],b'BEND 10 1\n')
+ def test_stale_status_and_changed_arm_reject(self):
+  self.b.updated-=2
+  with self.assertRaises(ValueError):self.start()
+  self.b.updated=time.monotonic();self.b.board['arm_id']=11
+  with self.assertRaises(ValueError):self.start()
+ def test_expired_hold_ends_and_cannot_restart_same_gesture(self):
+  self.start();self.b.base_remote.hold['updated']-=1;self.b.base_remote.watchdog()
+  with self.assertRaises(ValueError):self.start()
+ def test_configure_requires_disarmed_and_bools(self):
+  p=dict(kind='configure',left=False,right=True,confirmed=True)
+  with self.assertRaises(ValueError):self.b.base_remote.action(p)
+  self.b.board['armed']=False;self.b.base_remote.action(p)
+  self.assertEqual(self.b.port.write.call_args.args[0],b'BCONFIG 0 1 1\n')
+ def test_actual_firmware_lease_replay_bounds_and_timeout(self):
+  header=pathlib.Path('firmware/base_remote/DriveLease.h').resolve()
+  code=f'#include "{header}"\n#include <cassert>\n'+'''
+int main(){DriveLease d;
+ assert(!d.start(1,1,2,0));d.arm(1);assert(!d.start(1,1,1,0));
+ assert(d.start(1,1,2,0));assert(d.update(1,1,1,100,0,50));
+ assert(!d.update(1,1,1,100,0,100));d.end(1,1);assert(!d.update(1,1,2,100,0,100));assert(!d.start(1,1,2,100));
+ assert(d.start(1,2,3,100));assert(!d.update(1,2,1,1,100,150));assert(!d.armed);
+ d.arm(2);assert(!d.start(1,3,2,200));assert(d.start(2,1,2,200));assert(!d.update(2,1,1,100,0,600));assert(!d.armed);
+ d.arm(3);d.calibrated=true;assert(d.start(3,1,1,0));assert(d.update(3,1,1,-200,200,10));assert(!d.update(3,1,2,201,0,20));assert(!d.armed);
+}
+'''
+  self.compile_run(code)
+ def compile_run(self,code):
+  with tempfile.TemporaryDirectory() as folder:
+   p=pathlib.Path(folder);(p/'test.cpp').write_text(code)
+   subprocess.run(['clang++','-std=c++17',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+   subprocess.run([str(p/'test')],check=True)
+ def test_actual_timer_stops_without_main_loop(self):
+  s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text();fn=s[s.index('void ARDUINO_ISR_ATTR timerTick'):s.index('\nvoid outputsOff')]
+  code='''
+#include <cstdint>
+#include <cstdlib>
+#include <cassert>
+#define ARDUINO_ISR_ATTR
+#define portENTER_CRITICAL_ISR(x)
+#define portEXIT_CRITICAL_ISR(x)
+const int LOW=0,HIGH=1,STEP[2]={27,16},DIR[2]={12,2},EN[2]={26,17};
+int mux=0,pins[40]={},button=1,edges=0;bool forwardHigh[2]={false,false};
+volatile uint32_t ticks=0,deadline=0;volatile int rates[2]={0,0};volatile bool running=false;volatile int trip=0;volatile int32_t pulses[2]={0,0};
+int digitalRead(int){return button;}void digitalWrite(int pin,int v){if((pin==27||pin==16)&&v)edges++;pins[pin]=v;}
+'''+fn+'''
+int main(){
+ running=true;rates[0]=rates[1]=200;deadline=8000;
+ for(int i=0;i<1000;i++)timerTick();assert(edges>0);
+ button=0;timerTick();assert(!running&&trip==1&&pins[26]==HIGH&&pins[17]==HIGH);
+ int old=edges;for(int i=0;i<100;i++)timerTick();assert(edges==old);
+ button=1;running=true;rates[0]=100;rates[1]=-100;trip=0;deadline=ticks+8000;
+ for(int i=0;i<8001;i++)timerTick();assert(!running&&trip==2&&pins[26]==HIGH&&pins[17]==HIGH);
+ old=edges;for(int i=0;i<1000;i++)timerTick();assert(edges==old);
+}
+'''
+  self.compile_run(code)

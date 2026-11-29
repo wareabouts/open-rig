@@ -12,6 +12,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from base_remote import BaseRemote
 from measurements import MeasurementService
 from rig_network import RigSocket, discover, provision
 from feedback_store import read_notes, save_note
@@ -32,6 +33,7 @@ def usb_ports():
 class Bridge:
     def __init__(self):
         self.lock = threading.RLock()
+        self.base_remote = BaseRemote(self)
         self.measurements = MeasurementService(ROOT / ".measurements" / "library.json")
         self.transport = "usb"
         self.port = None
@@ -77,6 +79,7 @@ class Bridge:
             raise ValueError("Rig communication failed. Open the ESP32 chip and reconnect the selected transport.") from exc
 
     def _lost(self, detail):
+        self.base_remote.hold = None
         self.measurements.disconnect()
         if self.hold:
             self.closed_holds.append(self.hold['gesture'])
@@ -280,6 +283,7 @@ class Bridge:
                 self.last_move = now
                 self._write("HEARTBEAT")
             if action in ('stop', 'disconnect_gimbal'):
+                self.base_remote.end()
                 self.end_hold()
             self._write(commands[action])
             self.event({"pan_left": "Requested a 0.5-second pan left.", "pan_right": "Requested a 0.5-second pan right.",
@@ -296,6 +300,7 @@ class Bridge:
                     lease_active = False
                     continue
                 try:
+                    self.base_remote.watchdog()
                     if self.hold and time.monotonic()-self.hold['updated'] > .4:
                         self.end_hold()
                         self.event('Joystick updates expired; release and press again.')
@@ -315,6 +320,7 @@ class Bridge:
     def disconnect(self):
         self.measurements.disconnect()
         with self.lock:
+            self.base_remote.end()
             self.end_hold()
             if self.port:
                 try:
@@ -394,7 +400,7 @@ def make_handler(bridge, token, port_number, video=None):
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                       "/style.css": ("style.css", "text/css; charset=utf-8")}
-            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js", "teaching.js", "camera-track.mjs", "camera-track-editor.js"):
+            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js", "teaching.js", "camera-track.mjs", "camera-track-editor.js", "base-live.js"):
                 assets["/" + name] = (name, "text/javascript; charset=utf-8")
             for name in ("studio.css", "tokens.css"):
                 assets["/" + name] = (name, "text/css; charset=utf-8")
@@ -439,6 +445,8 @@ def make_handler(bridge, token, port_number, video=None):
                     bridge.connect(payload.get("port", ""))
                 elif self.path == "/api/disconnect_usb":
                     bridge.disconnect()
+                elif self.path == "/api/base":
+                    bridge.base_remote.action(payload)
                 elif self.path == "/api/joystick":
                     bridge.joystick(payload)
                 elif self.path == "/api/action":

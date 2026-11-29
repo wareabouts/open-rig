@@ -56,7 +56,7 @@ class BaseRemote:
                 b.event('Base direction configuration requested; confirmed='+str(data['confirmed']))
                 return
             if not b.board.get('armed') or not b.board.get('status_fresh') or now-b.browser_seen>1:
-                self.end();raise ValueError('Release controls. With encoders connected, click Enable driving.')
+                self.end();raise ValueError('Release controls. Waiting for connected, healthy rig feedback.')
             if not isinstance(gesture,str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,64}',gesture) or gesture in self.closed:
                 raise ValueError('This hold ended. Release and press again.')
             if kind=='start':
@@ -78,7 +78,7 @@ class BaseRemote:
                 raise ValueError('Base hold is no longer active. Release and try again.')
             seq,left,right=data.get('sequence'),data.get('left'),data.get('right')
             if now-h['updated']>=.3 or h['arm']!=b.board.get('arm_id'):
-                self.end();raise ValueError('Base hold expired. Release and re-arm if needed.')
+                self.end();raise ValueError('Base hold expired. Release and press again.')
             if type(seq) is not int or seq<=h['sequence']:
                 raise ValueError('Out-of-order control update ignored.')
             valid=all(type(v) is int and abs(v)<=200 for v in (left,right))

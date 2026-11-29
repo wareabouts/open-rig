@@ -4,6 +4,7 @@
 #include <Adafruit_SSD1306.h>
 #include "RigNetwork.h"
 #include "DriveLease.h"
+#include "SerialCommandBuffer.h"
 #include "OledFrameWriter.h"
 #include <esp_system.h>
 // Physical left/right viewed from behind, facing between front legs.
@@ -12,7 +13,7 @@ constexpr int STEP[2]={27,16},DIR[2]={12,2},EN[2]={26,17};
 TwoWire buses[2]={TwoWire(0),TwoWire(1)}; // left bus 13/14; right bus 15/4 + OLED
 Adafruit_SSD1306 oled(128,64,&buses[1],-1,50000,50000);
 RigNetwork network;DriveLease drive;
-Preferences directionPrefs;uint32_t enableTicket=0;
+Preferences directionPrefs;uint32_t enableTicket=0;SerialCommandBuffer serialCommands;uint32_t stopCount=0,rejectedCommands=0;String lastStop="";
 OledFrameWriter displayWriter;bool oledHealthy=false;uint8_t displayAddress=0;
 hw_timer_t *pulseTimer=nullptr;portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t ticks=0,deadline=0;volatile int rates[2]={0,0};
@@ -20,8 +21,8 @@ volatile bool running=false;volatile int trip=0;volatile int32_t pulses[2]={0,0}
 bool forwardHigh[2]={false,false},displayReady=false,busReady[2];
 int rawAngle[2]={-1,-1},magnet[2]={-1,-1};int64_t counts[2]={0,0};int previousRaw[2]={-1,-1};
 uint32_t sampled=0,reported=0,lastHeartbeat=0,usbSeen=0,ramped=0,screenAt=0;
-bool sensorOK=false,rawButton=true,stableButton=true,allowArm=false,suppressArm=false;
-uint32_t buttonChanged=0,buttonDown=0;float velocity[2]={0,0};String input,problem="Enable driving in app";
+bool sensorOK=false,rawButton=true,stableButton=true;
+uint32_t buttonChanged=0;float velocity[2]={0,0};String problem="Connect app";
 void ARDUINO_ISR_ATTR timerTick(){
  static int phase[2]={0,0},direction[2]={0,0};static bool high[2]={false,false};
  portENTER_CRITICAL_ISR(&mux);ticks++;
@@ -40,7 +41,7 @@ void ARDUINO_ISR_ATTR timerTick(){
  portEXIT_CRITICAL_ISR(&mux);
 }
 void outputsOff(){portENTER_CRITICAL(&mux);running=false;rates[0]=rates[1]=0;for(int i=0;i<2;i++){digitalWrite(STEP[i],LOW);digitalWrite(EN[i],HIGH);}portEXIT_CRITICAL(&mux);velocity[0]=velocity[1]=0;}
-void stop(const char* why){outputsOff();drive.stop();enableTicket=esp_random()%2147483646+1;problem=why;}
+void stop(const char* why){stopCount++;lastStop=why;outputsOff();drive.stop();enableTicket=esp_random()%2147483646+1;problem=why;}
 bool registers(TwoWire &b,uint8_t reg,uint8_t *out,size_t n){b.beginTransmission(0x36);b.write(reg);if(b.endTransmission(false))return false;if(b.requestFrom(uint8_t(0x36),n,true)!=n)return false;for(size_t i=0;i<n;i++)out[i]=b.read();return true;}
 void sample(){
  sampled=millis();sensorOK=true;
@@ -55,15 +56,25 @@ void sample(){
 void report(){
  int l,r;int32_t pl,pr;portENTER_CRITICAL(&mux);l=rates[0];r=rates[1];pl=pulses[0];pr=pulses[1];portEXIT_CRITICAL(&mux);
  String s="{\"protocol\":3,\"firmware\":\"base-remote-v1\",\"gimbal\":\"unavailable\",\"base\":true,\"armed\":"+String(drive.armed?"true":"false")+",\"arm_id\":"+drive.nonce+",\"hold_id\":"+drive.id+",\"calibrated\":"+(drive.calibrated?"true":"false")+",\"status_fresh\":"+(sensorOK?"true":"false")+",\"moving\":"+((l||r)?"true":"false")+",\"left_rate\":"+l+",\"right_rate\":"+r+",\"left_pulses\":"+pl+",\"right_pulses\":"+pr+",\"left_raw\":"+rawAngle[0]+",\"right_raw\":"+rawAngle[1]+",\"left_counts\":"+String((long long)counts[0])+",\"right_counts\":"+String((long long)counts[1])+",\"left_forward_high\":"+(forwardHigh[0]?"true":"false")+",\"right_forward_high\":"+(forwardHigh[1]?"true":"false")+",\"error\":\""+problem+"\",\"rig_id\":\""+network.id+"\",\"wifi_connected\":"+(network.connected()?"true":"false")+",\"wifi_ip\":\""+network.address()+"\"}";
- s.remove(s.length()-1);s+=",\"build\":\"app-enable-v3\",\"oled_ok\":"+String(oledHealthy?"true":"false")+",\"oled_errors\":"+displayWriter.errors+",\"oled_last_error\":"+displayWriter.lastError+",\"oled_frames\":"+displayWriter.frames+",\"uptime_ms\":"+millis()+",\"reset_reason\":"+int(esp_reset_reason())+"}";
- s.remove(s.length()-1);s+=",\"on_screen_enable\":true,\"enable_id\":"+String(enableTicket)+"}";
+ s.remove(s.length()-1);s+=",\"build\":\"connected-drive-v4\",\"oled_ok\":"+String(oledHealthy?"true":"false")+",\"oled_errors\":"+displayWriter.errors+",\"oled_last_error\":"+displayWriter.lastError+",\"oled_frames\":"+displayWriter.frames+",\"uptime_ms\":"+millis()+",\"reset_reason\":"+int(esp_reset_reason())+"}";
+ s.remove(s.length()-1);s+=",\"connect_enables_drive\":true,\"on_screen_enable\":true,\"enable_id\":"+String(enableTicket)+"}";
+ s.remove(s.length()-1);s+=",\"serial_ignored_bytes\":"+String(serialCommands.ignored)+",\"serial_invalid_lines\":"+String(serialCommands.invalid)+",\"stop_count\":"+String(stopCount)+",\"rejected_commands\":"+String(rejectedCommands)+",\"last_stop\":\""+lastStop+"\",\"stop_button_pressed\":"+String(digitalRead(33)==LOW?"true":"false")+"}";
+ s.remove(s.length()-1);s+=",\"network_drops\":"+String(network.dropCount)+",\"last_network_drop\":\""+String(network.lastDrop)+"\"}";
  Serial.println(s);network.report(s.c_str());reported=millis();
 }
 void command(const String &s,bool usb){
- if(s=="STOP"||s=="DISCONNECT"){stop("Stopped. Enable driving in app");return;}
+ if(s=="STOP"||s=="DISCONNECT"){stop("Stopped. Release controls");return;}
  if(usb&&network.owned()&&s!="HELLO")return;
  if(s=="HELLO"){report();return;}
- if(s=="HEARTBEAT"){lastHeartbeat=millis();if(usb)usbSeen=millis();return;}
+ if(s=="HEARTBEAT"){
+  lastHeartbeat=millis();if(usb)usbSeen=millis();
+  if(!drive.armed&&sensorOK&&oledHealthy&&pulseTimer&&millis()-sampled<250&&digitalRead(33)==HIGH){
+   outputsOff();drive.arm(esp_random()%2147483646+1);problem="";
+  }else if(!drive.armed){
+   problem=digitalRead(33)==LOW?"Release physical stop button":!sensorOK?"Encoder fault: power off, check cables/magnets":!oledHealthy?"Display fault: power off, check OLED cable":!pulseTimer?"Timer fault: restart rig":"Waiting for fresh encoder feedback";
+  }
+  return;
+ }
  if(s.startsWith("WIFI ")&&usb&&!drive.armed){network.provision(s.c_str());return;}
  unsigned n,id,seq;int mode,l,r;char extra;
  if(sscanf(s.c_str(),"BENABLE %u %c",&n,&extra)==1){
@@ -76,17 +87,17 @@ void command(const String &s,bool usb){
  }
  if(!pulseTimer||!sensorOK||millis()-sampled>250||millis()-lastHeartbeat>800)return;
  if(sscanf(s.c_str(),"BSTART %u %u %d %c",&n,&id,&mode,&extra)==3){
-  if(drive.start(n,id,mode,millis())){problem="";portENTER_CRITICAL(&mux);deadline=ticks+8000;running=true;portEXIT_CRITICAL(&mux);}return;
+  if(drive.start(n,id,mode,millis())){problem="";portENTER_CRITICAL(&mux);deadline=ticks+8000;running=true;portEXIT_CRITICAL(&mux);}else rejectedCommands++;return;
  }
  if(sscanf(s.c_str(),"BEND %u %u %c",&n,&id,&extra)==2){if(n==drive.nonce&&id>=drive.id){outputsOff();drive.end(n,id);}return;}
  if(sscanf(s.c_str(),"B %u %u %u %d %d %c",&n,&id,&seq,&l,&r,&extra)==5){
   if(drive.update(n,id,seq,l,r,millis())){portENTER_CRITICAL(&mux);deadline=ticks+8000;portEXIT_CRITICAL(&mux);}
-  else if(!drive.armed)stop("Invalid or expired hold. Re-arm");return;
+  else {rejectedCommands++;if(!drive.armed)stop("Invalid or expired hold. Release controls");}return;
  }
 }
 void screen(){
- if(!displayReady||drive.holding)return;oled.clearDisplay();oled.setTextColor(SSD1306_WHITE);oled.setTextWrap(false);oled.setTextSize(2);oled.setCursor(5,4);oled.print(drive.armed?"ARMED":"DISARMED");oled.setTextSize(1);oled.setCursor(5,28);
- oled.print(drive.armed?"Press button: STOP":"Enable in app");oled.setCursor(5,41);oled.print(network.connected()?network.address():"Set Wi-Fi in app");oled.setCursor(5,53);oled.print(drive.calibrated?"Base remote ready":"Check wheel dirs");oledHealthy=displayWriter.send(buses[1],displayAddress,oled.getBuffer());if(!oledHealthy)stop("OLED update failed. Power off and check display cable; reconnect USB");
+ if(!displayReady||drive.holding)return;oled.clearDisplay();oled.setTextColor(SSD1306_WHITE);oled.setTextWrap(false);oled.setTextSize(2);oled.setCursor(5,4);oled.print(drive.armed?"READY":"STOPPED");oled.setTextSize(1);oled.setCursor(5,28);
+ oled.print(drive.armed?"Press button: STOP":"Connect / release");oled.setCursor(5,41);oled.print(network.connected()?network.address():"Set Wi-Fi in app");oled.setCursor(5,53);oled.print(drive.calibrated?"Base remote ready":"Check wheel dirs");oledHealthy=displayWriter.send(buses[1],displayAddress,oled.getBuffer());if(!oledHealthy)stop("OLED update failed. Power off and check display cable; reconnect USB");
 }
 void setup(){
  for(int i=0;i<2;i++){digitalWrite(EN[i],HIGH);pinMode(EN[i],OUTPUT);pinMode(STEP[i],OUTPUT);digitalWrite(STEP[i],LOW);pinMode(DIR[i],OUTPUT);}
@@ -99,14 +110,19 @@ void setup(){
  enableTicket=esp_random()%2147483646+1;network.begin();sample();screen();report();
 }
 void loop(){
- int tr;portENTER_CRITICAL(&mux);tr=trip;trip=0;portEXIT_CRITICAL(&mux);if(tr==1)suppressArm=true;if(tr)stop(tr==1?"Physical stop. Enable driving in app":"Control timeout. Enable driving in app");
+ int tr;portENTER_CRITICAL(&mux);tr=trip;trip=0;portEXIT_CRITICAL(&mux);if(tr)stop(tr==1?"Physical stop. Release controls":"Control timeout. Release controls");
  if(millis()-sampled>=50)sample();
- if(drive.armed&&millis()-lastHeartbeat>800)stop("Controller heartbeat lost. Re-arm");
+ if(drive.armed&&millis()-lastHeartbeat>800)stop("Controller heartbeat lost. Release controls");
  bool value=digitalRead(33);if(value!=rawButton){rawButton=value;buttonChanged=millis();}
- if(millis()-buttonChanged>=20&&value!=stableButton){stableButton=value;if(!value){buttonDown=millis();allowArm=!drive.armed&&!tr;if(drive.armed){suppressArm=true;stop("Physical stop. Enable driving in app");}}else if(allowArm&&!suppressArm&&millis()-buttonDown>=1000&&sensorOK&&oledHealthy&&pulseTimer&&millis()-lastHeartbeat<800){drive.arm(esp_random()%2147483646+1);problem="";}if(value)suppressArm=false; }
- String net=network.poll(millis()-usbSeen<800);if(network.takeLost())stop("Wi-Fi disconnected. Reconnect and re-arm");if(net.length())command(net,false);
- for(int budget=0;budget<256&&Serial.available();budget++){char c=Serial.read();if(c=='\n'){command(input,true);input="";}else if(c!='\r'){if(input.length()<768)input+=c;else{input="";stop("Serial command too long");}}}
- if(drive.holding&&millis()-drive.updated>=400)stop("Hold expired. Release controls and re-arm");
+ if(millis()-buttonChanged>=20&&value!=stableButton){stableButton=value;if(!value)stop("Physical stop. Release controls");}
+
+ String net=network.poll(millis()-usbSeen<800);if(network.takeLost())stop("Wi-Fi disconnected. Reconnect and release controls");if(net.length())command(net,false);
+ for(int budget=0;budget<256&&Serial.available();budget++){
+  auto result=serialCommands.feed(char(Serial.read()),network.owned());
+  if(result==SerialCommandBuffer::Complete)command(String(serialCommands.text),true);
+  else if(result==SerialCommandBuffer::Invalid&&millis()-usbSeen<800)stop("Invalid USB command. Reconnect USB");
+ }
+ if(drive.holding&&millis()-drive.updated>=400)stop("Hold expired. Release controls and release controls");
  if(millis()-ramped>=5){float dt=min(uint32_t(20),millis()-ramped)/1000.f;ramped=millis();int target[2]={drive.left,drive.right};
   for(int i=0;i<2;i++){float d=target[i]-velocity[i],limit=400.f*dt;velocity[i]+=constrain(d,-limit,limit);}
   portENTER_CRITICAL(&mux);rates[0]=drive.holding?int(velocity[0]):0;rates[1]=drive.holding?int(velocity[1]):0;portEXIT_CRITICAL(&mux);

@@ -66,6 +66,34 @@ int main(){DriveLease d;
    p=pathlib.Path(folder);(p/'test.cpp').write_text(code)
    subprocess.run(['clang++','-std=c++17',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
    subprocess.run([str(p/'test')],check=True)
+ def test_serial_noise_cannot_interrupt_wifi_or_become_command_suffix(self):
+  header=pathlib.Path('firmware/base_remote/SerialCommandBuffer.h').resolve()
+  self.compile_run(f'#include "{header}"\n#include <cassert>\n#include <cstring>\n'+r'''
+int main(){
+ SerialCommandBuffer p;
+ for(int i=0;i<10000;i++)assert(p.feed(char(i%256),true)==SerialCommandBuffer::None);
+ for(char c: "HEARTBEAT")if(c)assert(p.feed(c,false)==SerialCommandBuffer::None);
+ assert(p.feed('\n',false)==SerialCommandBuffer::Complete);assert(!strcmp(p.text,"HEARTBEAT"));
+ for(int i=0;i<769;i++)p.feed('x',false);
+ for(char c: "STOP")if(c)assert(p.feed(c,false)==SerialCommandBuffer::None);
+ assert(p.feed('\n',false)==SerialCommandBuffer::None);
+ for(char c: "STOP")if(c)p.feed(c,false);
+ assert(p.feed('\n',false)==SerialCommandBuffer::Complete);assert(!strcmp(p.text,"STOP"));
+}
+''')
+ def test_nonblocking_network_write_keeps_partial_frame_and_bounds_stalls(self):
+  header=pathlib.Path('firmware/base_remote/PendingNetworkWrite.h').resolve()
+  self.compile_run(f'#include "{header}"\n#include <cassert>\n#include <string>\n'+r'''
+int main(){PendingNetworkWrite w;std::string received;
+ assert(w.queue("abcdef",6,0));assert(!w.queue("other",5,0));
+ assert(w.flush([&](const char* p,size_t n){received.append(p,2);return 2;},1));
+ assert(w.pending());assert(w.flush([](const char*,size_t){errno=EAGAIN;return -1;},2));
+ assert(w.flush([&](const char* p,size_t n){received.append(p,n);return int(n);},3));
+ assert(received=="abcdef"&&!w.pending());
+ assert(w.queue("x",1,10));assert(!w.flush([](const char*,size_t){return 1;},811));
+ w.clear();assert(w.queue("x",1,0));assert(!w.flush([](const char*,size_t){errno=EPIPE;return -1;},1));
+}
+''')
  def test_actual_timer_stops_without_main_loop(self):
   s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text();fn=s[s.index('void ARDUINO_ISR_ATTR timerTick'):s.index('\nvoid outputsOff')]
   code='''

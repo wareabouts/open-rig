@@ -18,26 +18,27 @@ from behind, facing forward between the two driven legs:
 
 OLED shares right encoder bus 15/4, rotation 180 degrees. Button C32 LOW / NO33
 pull-up, transistor LED25; extra LED-series resistor retained with regulated 5 V.
-Click Enable driving in the app to arm without movement. The physical hold
-remains an optional shortcut; any press while armed stops/disarms. A held stop press cannot re-arm on release. Both encoders, timer
-OLED and a recent controller heartbeat are required for arming. LED on means armed.
+A healthy app connection makes manual controls ready without moving the wheels.
+The physical button cancels the move and blocks readiness while held. After
+release, a new direction press is required. Both encoders, timer, OLED and a
+recent controller heartbeat are required. LED on means ready.
 
 ## Operator flow
 
 1. USB only, battery and buck OUT+ disconnected: provision a password-protected
    local 2.4 GHz network in the existing ESP32 connection settings. Passwords and
-   pairing keys are excluded from journals. Firmware starts disarmed.
+   pairing keys are excluded from journals. Firmware starts stopped; app heartbeats establish readiness.
 2. Disconnect USB transport and cable before restoring battery/buck power.
    Laptop/phone stay on the same network. Search/select the paired rig, or use
    its OLED IP and rig ID in manual connection settings.
-3. Switch the existing controls to Live base, open Wheel directions in Settings, and lift both wheels. Click Enable wheel checks.
+3. Switch the existing controls to Live base, open Wheel directions in Settings, and lift both wheels. The controls become ready on connection.
    Hold each wheel's forward test. Check actual side and forward rotation.
 4. If needed, flip that side's forward DIR choice and Apply directions. This
-   stops the rig before saving. Enable wheel checks and repeat. Once both are
+   stops the rig before saving. Repeat the wheel checks. Once both are
    verified, tick both confirmations and Confirm both checked. Confirmation
    also stops and saves in one action. Directions and confirmation persist in
    NVS across power cycles; repeat checks after rewiring or mechanical changes.
-5. Stop before lowering onto a clear floor. Click Enable driving. Hold direction
+5. Stop before lowering onto a clear floor. Hold direction
    buttons or WASD. Release stops commands immediately. Speed is
    capped at 200 STEP pulses/s per wheel; single-wheel tests use 100 pulses/s.
    Rates are not m/s or calibrated wheel rotation. Initial limit is for checking
@@ -47,9 +48,12 @@ OLED and a recent controller heartbeat are required for arming. LED on means arm
 
 DriveLease.h enforces a random arm nonce, strictly increasing hold IDs,
 per-hold update sequences, 400 ms update expiry and per-mode rate limits. Stale
-commands cannot revive a released hold or cross a re-arm boundary. The authenticated enable API requires a current one-use enable ticket.
-Stop invalidates that ticket, so a delayed enable cannot undo a later Stop. BSTART is followed by B updates; it produces no movement by itself.
-BEND immediately zeroes outputs while preserving arm state. STOP disarms.
+commands cannot revive a released hold or cross a Stop/reconnect boundary.
+BSTART is followed by B updates; it produces no movement by itself.
+BEND immediately zeroes outputs. STOP ends the session; a healthy heartbeat
+establishes a new nonce. The browser cancels held keys when that nonce changes,
+and the bridge rejects updates belonging to the old session. Readiness can
+return automatically, but movement requires a fresh press.
 
 The hardware timer runs a 50 µs pulse tick with separate wheel accumulators and
 50 µs STEP high pulses. It checks raw stop contact and a 400 ms control deadline
@@ -62,7 +66,8 @@ Both AS5600 channels read at approximately 20 Hz / 50 kHz I2C. Invalid magnet/re
 status or stale sensors blocks/stops motion. These are validity checks, not
 closed-loop stall/slip detection. Raw counts unwrap by shortest delta; no measured
 world pose is claimed. OLED transfers happen only outside active holds. Network
-loss, heartbeat expiry (800 ms), Stop or control expiry requires clicking Enable driving again.
+loss, heartbeat expiry (800 ms), Stop or control expiry cancels the hold.
+Healthy reconnection restores readiness, never the old move.
 
 The bridge journals reported encoder counts, target/current rate status and hold
 lifecycle in runs/*-usb-web.jsonl. Data are live laptop journals, not offline flash
@@ -123,3 +128,41 @@ configuration action sends STOP before BCONFIG, and saves the combined direction
 and confirmation bits in one NVS value. Startup always remains stopped.
 
 USB verification on November 28: app-enable-v3 accepted an enable command without motion, rejected its old enable ticket after Stop, and preserved the operator-confirmed LOW/LOW wheel directions across reset. Restart remained stopped. OLED status was healthy throughout. Evidence: `runs/app-enable-20261128.jsonl`.
+
+## Connected driving and serial fault recovery, November 28
+
+The battery/Wi-Fi session repeatedly reported `Serial command too long`, rotating
+the enable ticket before the UI could use it. The USB-only test had missed this.
+`connected-drive-v4` discards inactive UART input while authenticated Wi-Fi owns
+control. Its bounded serial parser drops malformed lines through the next newline
+instead of interpreting a truncated suffix. Enable is no longer an operator step.
+
+Firmware reports serial ignored-byte/invalid-line counts, rejected commands,
+stop count/last reason, physical-stop state, OLED health/errors and encoder health.
+The bridge records these in its existing JSONL journal. Wheel directions settings
+include Connection diagnostics, and active faults appear beside the controls.
+No diagnostic stores Wi-Fi credentials. Logs supplement visible recovery advice.
+
+Automated regression: `node --test tests/base-live.test.mjs` checks cancellation
+across session changes. `tests/test_base_remote.py` compiles the real serial parser,
+lease and pulse timer to exercise noise, truncated commands, stale holds and timeouts.
+Stationary hardware regression: with motor power disconnected and bridge disconnected,
+run `.venv/bin/python research/check_base_connection.py --motor-power-disconnected`.
+It uses paired Wi-Fi plus USB, injects UART noise, checks ready/Stop/reconnect and
+old-command rejection, and records frames to `runs/connected-drive-check.jsonl`.
+It never sends velocity commands. This does not replace loaded driving tests.
+
+The base firmware network sender also uses a bounded pending-frame buffer.
+Partial writes and temporary EAGAIN preserve the unsent suffix; a stalled frame
+expires after 800 ms. Telemetry skips enqueueing while a previous frame is pending.
+Network drop count/reason are reported. A C++ regression covers partial writes,
+EAGAIN, fatal write errors and expiry. This was added after an app Wi-Fi check
+revealed connection resets; their precise original network cause was not captured.
+
+Final verification: 69 JavaScript and 35 Python/C++ checks passed. The stationary
+hardware script passed with 10,245 injected UART bytes, 5,085 received/ignored
+bytes, 45 seconds of sustained authenticated Wi-Fi readiness, Stop, old-command
+rejection, fresh zero-rate hold acceptance and disconnect stopping. App diagnostics
+showed healthy encoders/OLED, zero invalid serial lines, and the recorded Stop.
+The board was USB-powered with motor power disconnected; battery-powered loaded
+driving remains an operator check. No wheel-rate commands were sent by the agent.

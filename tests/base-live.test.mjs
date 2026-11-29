@@ -7,12 +7,12 @@ function fixture(){
  const elements=new Map();
  const el=()=>({value:'25',hidden:false,style:{},dataset:{},textContent:'',setAttribute(){},append(){},prepend(){},after(){},addEventListener(){},querySelector(){return get('child');},querySelectorAll(){return [];}});
  const get=id=>{if(!elements.has(id))elements.set(id,el());return elements.get(id);};
- const calls=[],timers=[];
+ const calls=[],timers=[];const board={firmware:'base-remote-v1',armed:true,arm_id:1,status_fresh:true,calibrated:true,connect_enables_drive:true};
  const ctx=vm.createContext({document:{hidden:false,getElementById:get,createElement:el,querySelector:get,addEventListener(){}},window:{addEventListener(){}},crypto:webcrypto,setInterval:(fn,ms)=>timers.push({fn,ms}),console});
  vm.runInContext(fs.readFileSync('usb_web/base-live.js','utf8').replace('export function','function')+'\nthis.mount=mountBaseRemote;',ctx);
- const api=async(path,body)=>{calls.push({path,body});return path==='/api/state'?{usb:'connected',board_age:.01,board:{firmware:'base-remote-v1',armed:true,arm_id:1,status_fresh:true,calibrated:true}}:{};};
+ const api=async(path,body)=>{calls.push({path,body});return path==='/api/state'?{usb:'connected',board_age:.01,board:{...board}}:{};};
  const control=ctx.mount({api,openSettings(){},onModeChange(){}});
- return {control,calls,timers,get};
+ return {control,calls,timers,get,board};
 }
 test('live drive sends wheel rates and ends its hold on release',async()=>{
  const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);f.get('base-speed').value='25';
@@ -34,4 +34,24 @@ test('actual keyboard handler accepts WASD on speed slider but not text fields',
  vm.runInContext(src.slice(start,end),ctx);
  const event={key:'w',code:'KeyW',target:speed,preventDefault(){},repeat:false};handler(event);assert.deepEqual(pressed,['w']);
  handler({...event,target:{closest:()=>true}});handler({...event,ctrlKey:true});assert.deepEqual(pressed,['w']);
+});
+
+test('a Stop and ready transition cancels held keys instead of resuming motion',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);
+ f.control.press('w');await new Promise(r=>setImmediate(r));await f.timers.find(t=>t.ms===75).fn();
+ f.board.arm_id=2;await f.timers.find(t=>t.ms===250).fn();
+ assert.equal(f.calls.at(-2).body.kind,'end');
+ const updates=f.calls.filter(c=>c.body?.kind==='update').length;
+ await f.timers.find(t=>t.ms===75).fn();assert.equal(f.calls.filter(c=>c.body?.kind==='update').length,updates);
+ f.control.release('w');f.control.press('w');await new Promise(r=>setImmediate(r));
+ assert.equal(f.calls.at(-1).body.arm_id,2);
+});
+
+test('firmware faults are visible beside controls and clear after recovery',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);
+ f.board.armed=false;f.board.error='Release physical stop button';
+ await f.timers.find(t=>t.ms===250).fn();
+ assert.equal(f.get('drive-message').textContent,'Release physical stop button');
+ f.board.armed=true;f.board.error='';await f.timers.find(t=>t.ms===250).fn();
+ assert.equal(f.get('drive-message').textContent,'');
 });

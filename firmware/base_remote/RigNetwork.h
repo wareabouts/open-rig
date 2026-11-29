@@ -14,12 +14,12 @@ class RigNetwork {
  bool equal(const String &a,const String &b){if(a.length()!=b.length())return false;uint8_t difference=0;for(size_t i=0;i<a.length();i++)difference|=a[i]^b[i];return difference==0;}
  String session(){return cn+"|"+sn+"|";}
  bool hex(const String &s,size_t count){if(s.length()!=count)return false;for(char c:s)if(!isxdigit(c))return false;return true;}
- void flush(){if(!outgoing.flush([&](const char* p,size_t n){return ::send(peer.fd(),p,n,MSG_DONTWAIT);},millis()))drop("Send failed or stalled");}
+ void flush(){if(!outgoing.flush([&](const char* p,size_t n){return ::send(peer.fd(),p,n,MSG_DONTWAIT);},millis()))drop((String("Send errno ")+outgoing.lastError+" age "+(millis()-outgoing.started)+" bytes "+(outgoing.size-outgoing.offset)).c_str());}
  void send(const String &s){if(!outgoing.queue(s.c_str(),s.length(),millis())){drop("Outgoing frame overflow");return;}flush();}
  void drop(const char* reason="Peer disconnected"){lastDrop=reason;dropCount++;outgoing.clear();lost=lost||authenticated;authenticated=false;peer.stop();input="";}
  public:
- String id;const char* lastDrop="none";uint32_t dropCount=0;
- void begin(){char name[13];snprintf(name,sizeof(name),"%012llx",ESP.getEfuseMac());id=name;prefs.begin("open-rig",false);key=prefs.getString("key","");String ssid=prefs.getString("ssid","");WiFi.mode(WIFI_STA);WiFi.setHostname(("open-rig-"+id).c_str());WiFi.setAutoReconnect(true);if(ssid.length())WiFi.begin(ssid.c_str(),prefs.getString("password","").c_str());}
+ String id,lastDrop="none";uint32_t dropCount=0;
+ void begin(){char name[13];snprintf(name,sizeof(name),"%012llx",ESP.getEfuseMac());id=name;prefs.begin("open-rig",false);key=prefs.getString("key","");String ssid=prefs.getString("ssid","");WiFi.mode(WIFI_STA);WiFi.setSleep(false);WiFi.setHostname(("open-rig-"+id).c_str());WiFi.setAutoReconnect(true);if(ssid.length())WiFi.begin(ssid.c_str(),prefs.getString("password","").c_str());}
  bool connected(){return WiFi.status()==WL_CONNECTED;}
  bool owned(){return authenticated&&peer.connected();}
  bool takeLost(){bool result=lost;lost=false;return result;}

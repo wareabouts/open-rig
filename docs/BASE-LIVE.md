@@ -40,7 +40,7 @@ recent controller heartbeat are required. LED on means ready.
    NVS across power cycles; repeat checks after rewiring or mechanical changes.
 5. Stop before lowering onto a clear floor. Hold direction
    buttons or WASD. Release stops commands immediately. Speed is
-   capped at 200 STEP pulses/s per wheel; single-wheel tests use 100 pulses/s.
+   bounded by the firmware-advertised timer limit, currently 10,000 STEP pulses/s per wheel; single-wheel tests use 100 pulses/s.
    Rates are not m/s or calibrated wheel rotation. Initial limit is for checking
    signs, steering and communications, not a high-speed performance characterization.
 
@@ -166,3 +166,56 @@ rejection, fresh zero-rate hold acceptance and disconnect stopping. App diagnost
 showed healthy encoders/OLED, zero invalid serial lines, and the recorded Stop.
 The board was USB-powered with motor power disconnected; battery-powered loaded
 driving remains an operator check. No wheel-rate commands were sent by the agent.
+
+## Onboard recording and speed range, November 28
+
+Build `recorded-drive-v5` advertises `max_step_rate: 10000`. The live slider uses
+that capability, defaults to 200 and never raises an already selected speed on
+reconnect. Older firmware retains the 200 limit. Single-wheel direction checks
+remain at 100. The 20 kHz timer permits at most 10,000 pulses/s with a full low
+tick between pulses. This is a pulse-generation ceiling, not measured loaded
+motor performance. Acceleration remains 400 pulses/s²; release and faults stop
+immediately. Host C++ tests exercise maximum-rate pulses and physical-stop logic.
+
+`BaseFlightRecorder.h` mounts LittleFS without formatting it. It writes boot/reset
+reason, boot ID, drive starts, releases and stops to `/base-events.jsonl`, rotating
+to `/base-events.previous.jsonl` at 64 KiB. Files from earlier diagnostics are
+untouched. A 32-sample RAM ring records rates, raw unwrapped counts and health bits
+at up to 4 Hz; it is flushed after outputs are disabled. Start records are flushed
+before outputs are enabled. No flash writes occur during an active moving hold.
+An abrupt power cut can lose the unsaved tail. Mount/write failures are explicit
+in telemetry/UI. The log contains no network credentials.
+
+Disconnect the bridge, leave motor power off and use USB to download:
+`.venv/bin/python research/read_base_logs.py --output runs/base-onboard.jsonl`.
+The `BLOG` USB command is accepted only outside a hold and outside Wi-Fi ownership.
+It leaves outputs off. Log extraction validates its begin/end markers and skips
+incomplete records from interrupted writes. Files survive subsequent firmware uploads.
+
+USB telemetry now uses a bounded nonblocking buffer and is suppressed while Wi-Fi
+owns control. Firmware reports maximum main-loop and command-update gaps. Stale
+updates after a Stop no longer overwrite its original reason with another Stop.
+`research/check_base_stream.py --motor-power-disconnected` sends zero-rate updates
+at the actual 75 ms app cadence plus 200 ms heartbeats, and checks Stop latency.
+A 60-second attempt reproduced a control timeout after about 33 seconds; telemetry
+showed 250–290 ms received-command gaps despite the 75 ms sender cadence. Wi-Fi
+modem sleep is disabled for the next comparison; this does not relax timeouts.
+
+The next hardware run reproduced an outgoing-network failure with the ESP32 still
+running. Modem sleep alone did not eliminate it. TCP_NODELAY is now explicit on
+the laptop, and network diagnostics include errno, queued bytes and frame age;
+network stop reasons are persisted locally. A later 45-second full-rate run passed
+with Stop acknowledged in 237 ms. The intermittent battery dropout is not yet
+proven resolved by these changes. Do not treat a passing stationary run as loaded
+or field reliability certification.
+
+Downloaded `runs/base-onboard-before-reset.jsonl` contained 41 records spanning
+three boots, including the reproduced control timeout and preceding 32 samples.
+Recorder tests cover mount/write failures, ring overwrite, rotation and preservation
+of `/powered.jsonl`. Current automated checks: 71 JavaScript and 37 Python/C++.
+
+The final 90-second stream retained its session without a hold interruption, but
+Stop acknowledgement measured 524 ms and failed the test's 500 ms bound. This is
+host-observed acknowledgement latency, not a measurement of physical stopping.
+Keep this failed check as an outstanding responsiveness issue. Final onboard
+records were downloaded to `runs/base-onboard-final.jsonl`.

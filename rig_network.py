@@ -87,6 +87,7 @@ class RigSocket:
         if not any(ip in ipaddress.ip_network(cidr) for cidr in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')):
             raise ValueError('Choose a rig on your private local network.')
         self.sock=socket.create_connection((address,port),timeout=2)
+        self.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
         self.pending=b'';self.key=keys[rig_id];self.tx=0;self.rx=0;self.client=secrets.token_hex(16)
         try:
             self.sock.sendall(('HELLO '+self.client+'\n').encode())

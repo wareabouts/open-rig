@@ -1,4 +1,5 @@
 import unittest
+import socket
 from unittest.mock import patch
 from rig_network import RigSocket, mac, provision
 
@@ -6,6 +7,7 @@ KEY='ab'*32
 IDENTITY='aabbccddeeff'
 class Peer:
     def __init__(self):self.pending=b'';self.sent=[];self.closed=False;self.server='cd'*16
+    def setsockopt(self,*args):self.options=args
     def settimeout(self,_):pass
     def close(self):self.closed=True
     def sendall(self,data):
@@ -27,7 +29,7 @@ class NetworkTests(unittest.TestCase):
             connection=RigSocket('rig.local',IDENTITY)
         return connection,peer
     def test_authenticated_commands_and_feedback(self):
-        c,p=self.connect();c.write(b'STOP\n');body='1|STOP'
+        c,p=self.connect();self.assertEqual(p.options,(socket.IPPROTO_TCP,socket.TCP_NODELAY,1));c.write(b'STOP\n');body='1|STOP'
         self.assertEqual(p.sent[-1],body+'|'+mac(KEY,'c|'+p.session+body))
         p.frame(1,'{"protocol":3,"gimbal":"connected"}');self.assertIn(b'"protocol":3',c.read(1024))
         p.frame(1,'replay')

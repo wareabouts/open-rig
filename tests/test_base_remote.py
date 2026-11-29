@@ -48,6 +48,13 @@ class BaseRemoteTests(unittest.TestCase):
   with self.assertRaises(ValueError):self.b.base_remote.action(p)
   self.b.board.update(enable_id=12,status_fresh=False)
   with self.assertRaises(ValueError):self.b.base_remote.action(p)
+ def test_rate_limit_uses_firmware_capability_and_keeps_legacy_limit(self):
+  self.b.board['calibrated']=True;self.start('drive')
+  with self.assertRaises(ValueError):self.b.base_remote.action(dict(kind='update',gesture='g',sequence=1,left=1000,right=1000))
+  self.b.board['max_step_rate']=10000;self.start('drive','new')
+  self.b.base_remote.action(dict(kind='update',gesture='new',sequence=1,left=10000,right=-10000))
+  self.assertEqual(self.b.port.write.call_args.args[0],b'B 10 2 1 10000 -10000\n')
+  with self.assertRaises(ValueError):self.b.base_remote.action(dict(kind='update',gesture='new',sequence=2,left=10001,right=0))
  def test_actual_firmware_lease_replay_bounds_and_timeout(self):
   header=pathlib.Path('firmware/base_remote/DriveLease.h').resolve()
   code=f'#include "{header}"\n#include <cassert>\n'+'''
@@ -57,7 +64,7 @@ int main(){DriveLease d;
  assert(!d.update(1,1,1,100,0,100));d.end(1,1);assert(!d.update(1,1,2,100,0,100));assert(!d.start(1,1,2,100));
  assert(d.start(1,2,3,100));assert(!d.update(1,2,1,1,100,150));assert(!d.armed);
  d.arm(2);assert(!d.start(1,3,2,200));assert(d.start(2,1,2,200));assert(!d.update(2,1,1,100,0,600));assert(!d.armed);
- d.arm(3);d.calibrated=true;assert(d.start(3,1,1,0));assert(d.update(3,1,1,-200,200,10));assert(!d.update(3,1,2,201,0,20));assert(!d.armed);
+ d.arm(3);d.calibrated=true;assert(d.start(3,1,1,0));assert(d.update(3,1,1,-10000,10000,10));assert(!d.update(3,1,2,10001,0,20));assert(!d.armed);
 }
 '''
   self.compile_run(code)
@@ -116,6 +123,10 @@ int main(){
  button=1;running=true;rates[0]=100;rates[1]=-100;trip=0;deadline=ticks+8000;
  for(int i=0;i<8001;i++)timerTick();assert(!running&&trip==2&&pins[26]==HIGH&&pins[17]==HIGH);
  old=edges;for(int i=0;i<1000;i++)timerTick();assert(edges==old);
+ button=1;running=true;rates[0]=10000;rates[1]=0;trip=0;deadline=ticks+40000;pulses[0]=0;
+ for(int i=0;i<20000;i++)timerTick();assert(pulses[0]>=9999&&pulses[0]<=10000);
+ button=0;timerTick();assert(!running&&pins[26]==HIGH&&pins[17]==HIGH);
+
 }
 '''
   self.compile_run(code)

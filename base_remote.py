@@ -81,9 +81,11 @@ class BaseRemote:
                 self.end();raise ValueError('Base hold expired. Release and press again.')
             if type(seq) is not int or seq<=h['sequence']:
                 raise ValueError('Out-of-order control update ignored.')
-            valid=all(type(v) is int and abs(v)<=200 for v in (left,right))
+            limit=b.board.get('max_step_rate',200)
+            limit=min(limit,10000) if type(limit) is int and limit>0 else 200
+            valid=all(type(v) is int and abs(v)<=limit for v in (left,right))
             valid=valid and (h['mode']!='left' or (right==0 and abs(left)<=100)) and (h['mode']!='right' or (left==0 and abs(right)<=100))
             if not valid:
-                self.end();raise ValueError('Speed exceeds this bench limit. Release and lower the speed.')
+                self.end();raise ValueError('Speed exceeds the connected firmware limit. Release and lower the speed.')
             h['sequence']=seq;h['updated']=now
             b._write(f"B {h['arm']} {h['id']} {seq} {left} {right}")

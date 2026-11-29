@@ -55,3 +55,17 @@ test('firmware faults are visible beside controls and clear after recovery',asyn
  f.board.armed=true;f.board.error='';await f.timers.find(t=>t.ms===250).fn();
  assert.equal(f.get('drive-message').textContent,'');
 });
+
+test('live slider follows firmware limit without increasing the selected speed',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);
+ assert.equal(f.get('base-speed').max,'200');
+ f.board.max_step_rate=10000;await f.timers.find(t=>t.ms===250).fn();
+ assert.equal(f.get('base-speed').max,'10000');assert.equal(f.get('base-speed').value,'200');
+});
+
+test('unavailable onboard logging is visible while laptop control remains ready',async()=>{
+ const f=fixture();await new Promise(r=>setImmediate(r));f.control.setActive(true);
+ f.board.local_log_ok=false;await f.timers.find(t=>t.ms===250).fn();
+ assert.match(f.get('drive-message').textContent,/Onboard logging unavailable/);
+ f.board.local_log_ok=true;await f.timers.find(t=>t.ms===250).fn();assert.equal(f.get('drive-message').textContent,'');
+});

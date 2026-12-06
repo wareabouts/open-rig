@@ -59,8 +59,6 @@ def prepare(image):
     files['studio.js'] += b"\nimport {setupPreview} from './preview.mjs';\nsetupPreview(showWorkspace);\n"
     edit('live-gimbal.js', 'SX3S-B4R2WR', 'gimbal')
     edit('index.html', '<title>Rig control</title>', '<title>OpenRig</title><link rel="stylesheet" href="/usb.css">')
-    edit('index.html', 'Posed Path · simulated base and gimbal. Select a pose, then edit its curves.',
-         'Planning simulates motion. Shots stay in this browser. Field notes go to Firebase.')
     edit('index.html', '<a href="/docs/APP.md" target="_blank">Features & development plan</a>', '')
     return files
 

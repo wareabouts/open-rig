@@ -14,6 +14,18 @@ test('every guide includes click steps and a recovery action',()=>{
 });
 import {controlId} from '../hosting/help-targets.mjs';
 test('all four welcome steps have distinct controls and no movement step',()=>{
-  assert.deepEqual(steps.map(s=>controlId(s[3])),['#plan-tab','#help-tab','#esp-status','#upgrade']);
+  assert.deepEqual(steps.map(s=>controlId(s[3])),['#remote-tab','#help-tab','#esp-status','#upgrade']);
   assert.doesNotMatch(steps.flat().join(' '),/wheels raised/i);
+});
+
+import {readFileSync} from 'node:fs';
+test('first paint and onboarding agree on the default, and both preview tabs explain their limits',()=>{
+  const html=readFileSync(new URL('../usb_web/index.html',import.meta.url),'utf8');
+  assert.match(html,/<body data-workspace="remote">/);
+  assert.match(html,/<button id="remote-tab"[^>]*aria-current="page"/);
+  assert.equal(controlId(steps[0][3]),'#remote-tab');
+  for(const [id,limit] of [['plan-tab','physical rig'],['sequence-tab','real camera']]){
+    assert.match(html,new RegExp('<button id="'+id+'"[^>]*aria-describedby="'+id+'-scope"[^>]*>[^<]*<span[^>]*>Experimental</span>'));
+    assert.match(html,new RegExp('id="'+id+'-scope".*?'+limit));
+  }
 });

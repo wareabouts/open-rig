@@ -165,3 +165,10 @@ body[data-workspace=remote] .manual .manual-actions{display:flex;flex-wrap:wrap}
 #notice:not(.error){display:none}
 
 .connection-popover .pairing-target{outline:2px solid var(--accent);outline-offset:1px}
+
+.toolbar .experiment-name{font-size:.74em;letter-spacing:.015em;color:var(--warn)}
+.toolbar button[data-icon=flask]>.icon{color:var(--warn)}
+.workspace-scope{display:none;flex:none;padding:5px 12px;border-bottom:1px solid var(--border);font-size:12px;line-height:1.45}
+.workspace-scope strong{margin-right:.5em;color:var(--warn)}
+body[data-workspace=plan] #plan-tab-scope,body[data-workspace=cameraman] #sequence-tab-scope{display:block}
+@media(max-width:760px){.toolbar .experiment-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

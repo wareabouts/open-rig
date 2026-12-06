@@ -2,7 +2,7 @@ import {controlNames,controlId,locateControl} from './help-targets.mjs';
 // Reading a guide never opens a device, requests permission or sends a motion command.
 export const TOUR_KEY = 'openrig.welcome.v1';
 export const steps = [
- ['Plan', 'Preview a shot', 'Posed Path lets you build and preview a move before you connect the rig. Shots stay in this browser.', 'Posed Path'],
+ ['Drive', 'Start in Remote Control', 'Try the controls in simulation. When you want to drive the rig, connect it and select Live base.', 'Remote Control'],
  ['Set up this Mac', 'Get the local bridge', 'Help has the Mac bridge download and the first USB pairing steps. You only need to pair this Mac once for local driving.', 'Help'],
  ['Connect', 'Find your rig', 'OpenRig in the device row is where you connect the paired rig over Wi-Fi. Keep the bridge running on this Mac.', 'OpenRig'],
  ['Maintain', 'Update the firmware', 'Upgrade shows the available firmware and walks you through installing it over USB. You can return here whenever a new build is available.', 'Upgrade']
@@ -139,7 +139,7 @@ export function mountHelp(showWorkspace) {
  // Keep tour keys out of the planner’s document-level rehearsal shortcuts.
  dlg.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dlg.close();}else e.stopPropagation();});
  dlg.addEventListener('cancel',e=>{e.preventDefault();dlg.close();});
- dlg.addEventListener('close',()=>{try{localStorage.setItem(TOUR_KEY,'done');}catch{}if(restoreDrawer)byId('drawer').hidden=false;(opener||help).focus();});
+ dlg.addEventListener('close',()=>{try{localStorage.setItem(TOUR_KEY,'done');}catch{}if(restoreDrawer)byId('drawer').hidden=false;(opener||byId('remote-tab')).focus();});
  let seen;try{seen=localStorage.getItem(TOUR_KEY);}catch{seen=true;}
  function openHelpLink(){if(['#help','#bridge'].includes(location.hash)&&!document.querySelector('dialog[open]')){help.click();if(location.hash==='#bridge')requestAnimationFrame(()=>card.scrollIntoView({block:'start'}));}}
  window.addEventListener('hashchange',openHelpLink);

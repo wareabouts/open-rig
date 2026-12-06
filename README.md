@@ -16,6 +16,8 @@ OpenRig is a camera tripod with a motorized base, a Bluetooth gimbal and a one-b
 
 ## Project map
 
+Start with the [OpenRig project overview for contributors and agents](PROJECT-OVERVIEW.md) for the hardware, control paths, and what has been tested on a real rig.
+
 | Location | Contents |
 | --- | --- |
 | [hosting/](hosting/) | Hosted controller, USB installer, release image and publishing instructions |

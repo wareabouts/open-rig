@@ -1,6 +1,6 @@
 # 🎛 Rig control app
 
-For the current hosted controller, start with **Help** or **Settings → Replay welcome tour**. The [current setup guide](../hosting/README.md) and [local connection results](NETWORK.md) cover the shipped rig. The dated development notes below describe earlier builds.
+The hosted controller opens in **Remote Control** with **Simulated** selected. **Posed Path** and **Shitty Cameraman** are experimental. For current behavior and hardware validation, see the [project overview](../PROJECT-OVERVIEW.md). For operator walkthroughs, open **Help**. The [current setup guide](../hosting/README.md) and [local connection results](NETWORK.md) cover the shipped rig. The dated development notes below describe earlier builds.
 
 **November 28 base bench update:** Remote Control now has a Simulated / Live base switch on
 the existing controls, with wheel-direction checks in Settings and base-only firmware. See

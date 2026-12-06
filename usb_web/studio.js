@@ -24,7 +24,7 @@ const store=createWorkspaceStore(localStorage);let corruptDraft=false,cameraman=
 let cameraTrackView=null;
 let rigView=null,manualAim=null,onionSpacing=readNumber('ghost-metres',.5,.0001,100);
 let key='open-gimbal-shot-v1',docMode='plan',home=null,returning=null,routeView=null,graphView=null;
-let doc=blank(),pose=origin(),selected=null,referenced=false,playing=false,elapsed=0,workspace='plan',kind='forward',transport='usb',snapshot=null,token=null,keys=new Set(),aim={x:0,y:0},history=[],events=[],frames=[],lastFrame=0,pendingEditor=false,captureShot=null;
+let doc=blank(),pose=origin(),selected=null,referenced=false,playing=false,elapsed=0,workspace=document.body.dataset.workspace,kind='forward',transport='usb',snapshot=null,token=null,keys=new Set(),aim={x:0,y:0},history=[],events=[],frames=[],lastFrame=0,pendingEditor=false,captureShot=null;
 const remotePreview={points:[],units:'ft'};
 const canPreview=()=>total(doc)>0&&(Math.max(doc.points.length,doc.gimbalPoints?.length||0)>=2||(doc.cameraTrack?.keys.length||0)>0);
 const clone=x=>structuredClone(x),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -188,7 +188,11 @@ async function showWorkspace(next){
   if(['plan','sequence'].includes(next)&&next!==docMode){persist();key=next==='sequence'?'open-gimbal-route-v1':'open-gimbal-shot-v1';docMode=next;corruptDraft=false;try{doc=store.load(key,validate)||blank();}catch{corruptDraft=true;doc=blank();receipt('Saved workspace could not be loaded. Use Recover previous save in Settings.',true);}doc.rig={...rigDefaults,baseMode:next==='sequence'?'keyed':'follow',...doc.rig};if(doc.rig.autoTiming===undefined){doc.rig.autoTiming=true;doc.rig.direction='forward';if(next==='sequence')doc.rig.baseMode='keyed';}selected=null;elapsed=0;history=[];}
   document.body.dataset.workspace=next;if(['plan','sequence'].includes(next))restoreView();
  }
- $('plan-tab').classList.toggle('active',workspace==='plan');$('remote-tab').classList.toggle('active',workspace==='remote');$('sequence-tab').classList.toggle('active',workspace==='cameraman');cameraman?.activate(workspace==='cameraman');
+ for(const [id,view] of [['remote-tab','remote'],['plan-tab','plan'],['sequence-tab','cameraman'],['help-tab','help']]){
+   const tab=$(id);if(!tab)continue;
+   tab.classList.toggle('active',workspace===view);
+   if(workspace===view)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+ }cameraman?.activate(workspace==='cameraman');
  document.querySelector('.preview-viewport').append($('camera-monitor'));if(next==='live')$('live-panel').append($('camera-monitor'));
  render();if(next==='sequence')receipt('Editing the preserved route draft · Posed Path returns to your other shot.');if(next!=='help'&&doc.rig.autoTiming!==false&&motionPlan(doc)?.requiredScale>1.001)change('Adjusted route timing',()=>{});
  return true;
@@ -212,7 +216,6 @@ mountFeedback({api,receipt,icon,logs});
 async function poll(){try{if(!token)token=(await api('/api/session')).token;snapshot=await api('/api/state');const connected=snapshot.usb==='connected',fresh=snapshot.board_age!==null&&snapshot.board_age<3,gimbal=connected&&fresh?(snapshot.board?.gimbal||'unknown'):'unknown';renderRigChip($('esp-status'),snapshot);if(snapshot.usb==='error'&&snapshot.error)activity?.add(snapshot.error);$('gimbal-status').textContent='Gimbal · '+gimbal;$('gimbal-status').dataset.state=gimbal==='connected'?'live':'off';$('gimbal-status').title='ESP32 reports '+gimbal+'. Signal strength is not available from this bridge.';}catch{$('esp-status').textContent='OpenRig · controller offline';$('esp-status').dataset.state='off';$('gimbal-status').textContent='Gimbal · unknown';$('gimbal-status').dataset.state='off';}setTimeout(poll,1000);}
 doc.rig={...rigDefaults,...doc.rig};if(doc.rig.autoTiming===undefined){doc.rig.autoTiming=true;doc.rig.direction='forward';}
 independentTracks(doc);
-document.body.dataset.workspace='plan';
 const pathMenu=document.createElement('div');pathMenu.className='curve-menu';pathMenu.id='path-easing-menu';pathMenu.setAttribute('role','menu');pathMenu.hidden=true;document.body.append(pathMenu);
 function closePathMenu(){pathMenu.hidden=true;}
 function openPathMenu({id,aim,x,y}){

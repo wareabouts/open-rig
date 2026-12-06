@@ -47,15 +47,16 @@ export function mountConnections(){
   dialog.id='usb-panel';dialog.setAttribute('aria-labelledby','usb-title');
   dialog.innerHTML=`
     <header><h2 id="usb-title">OpenRig USB</h2><button id="usb-close">Close</button></header>
-    <section id="cloud-controls"></section>
-    <section id="wifi-link"><h3>Local Mac bridge (optional)</h3><button id="wifi-pick">Connect Wi-Fi</button>
+
+    <section id="wifi-link"><h3>Local Wi-Fi</h3><p>Drive on the same network using the Mac bridge. <a href="/#bridge" target="_blank" rel="noopener">Mac bridge setup and download ↗</a></p><button id="wifi-pick">Connect Wi-Fi</button>
     <button id="wifi-end" hidden>Disconnect Wi-Fi</button>
     <p id="wifi-state" role="status">For driving, unplug USB before switching on the rig. Use the same network as the paired Mac.</p></section>
+    <section id="cloud-controls"></section>
     <p><strong>MAKE SURE RIG IS OFF AND/OR BATTERY IS REMOVED</strong><br>Switch off any bench supply. Close other controllers, then connect a USB data cable.</p>
     <p id="usb-device"></p>
     <button id="usb-pick" class="primary">Connect USB</button>
     <button id="usb-disconnect">Disconnect</button>
-    <p>Unplug USB before switching on rig power. For battery-powered driving, select your paired rig and choose Connect cloud.</p>
+    <p>Unplug USB before switching on rig power. For battery-powered driving, choose Connect Wi-Fi for the local Mac bridge or Connect cloud for internet control.</p>
     <section id="firmware-tools"><hr>
     <h3>Firmware update</h3>
     <p id="usb-release"></p>

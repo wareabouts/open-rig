@@ -27,7 +27,7 @@ export function bridgePanel(kind,host,notice,onPort,onClose){
    frame.setAttribute('allow','local-network-access; loopback-network');
    host.append(frame);
    timer=setTimeout(()=>{
-    if(frame){close();notice('Mac bridge unavailable. On this Mac, open Start USB Control.command in the Open Gimbal project. Allow local network access for this site in Chrome, then select Connect again.');}
+    if(frame){close();notice('Mac bridge unavailable. On this Mac, download the bridge from Help and open Start OpenRig Bridge.command. Allow local network access for this site in Chrome, then select Connect again.');}
    },15000);
  },close,get linked(){return !!frame?.isConnected;}};
 }

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+from bridge_paths import DATA
 import secrets
 import re
 import threading
@@ -38,7 +39,7 @@ class Bridge:
         self.discovered_ports = []
         self.next_discovery = 0.0
         self.base_remote = BaseRemote(self)
-        self.measurements = MeasurementService(ROOT / ".measurements" / "library.json")
+        self.measurements = MeasurementService(DATA / ".measurements" / "library.json")
         self.transport = "usb"
         self.port = None
         self.port_path = ""
@@ -53,7 +54,7 @@ class Bridge:
         self.closed_holds = deque(maxlen=256)
         self.events = deque(maxlen=60)
         self.stop_event = threading.Event()
-        self.journal = ROOT / "runs" / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-usb-web.jsonl")
+        self.journal = DATA / "runs" / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-usb-web.jsonl")
         self.journal.parent.mkdir(exist_ok=True)
         threading.Thread(target=self._watchdog, daemon=True).start()
 
@@ -522,7 +523,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     bridge = Bridge()
     atexit.register(bridge.close)
-    video = VideoReceiver(secret_path=ROOT / ".video" / "receiver-key")
+    video = VideoReceiver(secret_path=DATA / ".video" / "receiver-key")
     atexit.register(video.stop)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(bridge, secrets.token_urlsafe(32), args.port, video))
     print(f"Open Gimbal USB: http://127.0.0.1:{args.port}", flush=True)

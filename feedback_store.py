@@ -4,9 +4,10 @@ import re
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+from bridge_paths import DATA
 
 LOCK = threading.Lock()
-PATH = Path(__file__).resolve().parent / '.bugs' / 'notes.json'
+PATH = DATA / '.bugs' / 'notes.json'
 
 def read_notes(path=PATH):
     with LOCK:

@@ -28,8 +28,13 @@ def prepare(image):
     release = verified_release(image, json.loads((ROOT / 'firmware/release.json').read_text()),
                                (ROOT.parent / 'firmware/base_remote/base_remote.ino').read_text())
     files = {name: (ROOT.parent / 'usb_web' / name).read_bytes() for name in WEB_FILES}
-    for name in ['help.mjs','help.css','preview.mjs','serial.mjs','flash.mjs','commands.mjs','usb-panel.mjs','usb.css','receiver-link.mjs','wifi-link.mjs','bridge-panel.mjs','cloud-link.mjs','cloud-history.mjs','cloud-panel.mjs','cloud-auth.mjs','auth-return.html','auth-return.mjs']:
+    for name in ['help.mjs','help-targets.mjs','settings.mjs','help.css','preview.mjs','serial.mjs','flash.mjs','commands.mjs','usb-panel.mjs','usb.css','receiver-link.mjs','wifi-link.mjs','bridge-panel.mjs','cloud-link.mjs','cloud-history.mjs','cloud-panel.mjs','cloud-auth.mjs','auth-return.html','auth-return.mjs']:
         files[name] = (ROOT / name).read_bytes()
+    if __package__:
+        from .bridge_archive import archive
+    else:
+        from bridge_archive import archive
+    files['openrig-mac-bridge.zip'] = archive(WEB_FILES)
     files['firmware.bin'] = image
     files['release.mjs'] = ('export default '+json.dumps(release)+';\n').encode()
 

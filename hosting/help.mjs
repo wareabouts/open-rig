@@ -1,11 +1,11 @@
+import {controlNames,controlId,locateControl} from './help-targets.mjs';
 // Reading a guide never opens a device, requests permission or sends a motion command.
 export const TOUR_KEY = 'openrig.welcome.v1';
 export const steps = [
- ['Meet your rig', 'Start in simulation', 'OpenRig moves a wheeled tripod and aims its gimbal. You can explore Posed Path and preview camera moves without connecting anything. Your drafts stay in this browser.'],
- ['First connection', 'Set up Wi-Fi over USB', 'Switch off rig and bench power. In desktop Chrome or Edge, plug in a USB data cable. Click OpenRig in the device row, then Connect USB. Open Add Wi-Fi network, enter a 2.4 GHz network and choose Save and join. Wait for Wi-Fi joined.'],
- ['Choose a connection', 'Connect the controller', 'For local control, start the paired Mac bridge on the rig’s network and choose OpenRig → Connect Wi-Fi. For cloud control, sign in with an approved Google account and pair the rig over USB first. Help has both walkthroughs.'],
- ['First movement', 'Test with the wheels raised', 'Disconnect USB in the app and unplug the cable before switching on motor power. Open Remote Control → Live base, choose Keyboard / buttons and start at low speed. Release to stop. Keep the rig’s power switch within reach.'],
- ['Back here anytime', 'Find help and firmware', 'Help covers the gimbal, game controller, phone camera and connection recovery. Upgrade shows the current firmware. Replay this introduction from Settings → Replay welcome tour.']
+ ['Plan', 'Preview a shot', 'Posed Path lets you build and preview a move before you connect the rig. Shots stay in this browser.', 'Posed Path'],
+ ['Set up this Mac', 'Get the local bridge', 'Help has the Mac bridge download and the first USB pairing steps. You only need to pair this Mac once for local driving.', 'Help'],
+ ['Connect', 'Find your rig', 'OpenRig in the device row is where you connect the paired rig over Wi-Fi. Keep the bridge running on this Mac.', 'OpenRig'],
+ ['Maintain', 'Update the firmware', 'Upgrade shows the available firmware and walks you through installing it over USB. You can return here whenever a new build is available.', 'Upgrade']
 ];
 
 export const guides = [
@@ -16,8 +16,8 @@ export const guides = [
     'Open Add Wi-Fi network. Enter the exact 2.4 GHz network name and password, then Save and join. Wait for Wi-Fi joined and an IP address.'],
    'No port? Close other serial monitors and try a data-capable cable. If joining fails, correct the name or password and use Save and join again.'],
   ['Drive over local Wi-Fi with the Mac bridge', [
-    'Put the Mac and rig on the same network. Start the OpenRig Mac bridge. For first pairing on a new Mac, use the local controller at 127.0.0.1:8766 to connect USB and save the rig’s Wi-Fi network. This gives that Mac its own pairing key.',
-    'Disconnect USB in the controller and unplug the cable before you power the wheels. Open the hosted app on that Mac and choose OpenRig → Connect Wi-Fi.',
+    'First, follow the Mac bridge setup above to pair this Mac. Keep the bridge running and use the same network as the rig.',
+    'After pairing, disconnect in the local controller and unplug USB before switching on motor power. Open the hosted app on that Mac and choose OpenRig → Connect Wi-Fi.',
     'Allow local network access if prompted. Choose the paired rig, select Allow control and wait for Wi-Fi connected.'],
    'No paired rig? Check the network shown on the OLED, confirm the bridge is running on this Mac, then choose Search again.'],
   ['Connect through the cloud', [
@@ -28,7 +28,7 @@ export const guides = [
  ]],
  ['Controls and camera', [
   ['Try the keyboard or a game controller', [
-    'Support both wheels, keep the area clear and set a low speed. Choose Remote Control → Live base. With Keyboard / buttons selected, hold W or S to drive and A or D to steer. Release to stop.',
+    'Choose Remote Control → Live base. With Keyboard / buttons selected, hold W or S to drive and A or D to steer. Release to stop.',
     'To check a gamepad, select Controller test, no motion. Click the page, press A, then open Controller in the device row and check the axes. For a wired PowerA in Chrome, choose Connect PowerA USB.',
     'Center both sticks before selecting Game controller. The left stick drives and steers. The right stick aims a connected gimbal.'],
    'Wheels still? USB alone powers the ESP32 while the motor drivers have no battery power. Exit the on-rig menus, check the battery indicator and wait for fresh feedback. Use the physical stop or power switch if movement continues.'],
@@ -38,7 +38,7 @@ export const guides = [
     'In Remote Control → Live base, choose Keyboard / buttons. Use the arrow keys or hold Pan left / Pan right. A powered head can be tested with the base on USB only.'],
    'If discovery times out, power-cycle just the head, confirm other apps released it, then choose Connect gimbal again.'],
   ['Show a Blackmagic Camera phone stream', [
-    'Start the Mac bridge and put the phone and Mac on the same Wi-Fi. Open Phone → Connect receiver, then Allow receiver.',
+    'Start the Mac bridge with FFmpeg (SRT support) installed, and put the phone and Mac on the same Wi-Fi. Open Phone → Connect receiver, then Allow receiver.',
     'Choose the Mac’s network address and Start / retry. In Blackmagic Camera on the phone, configure a custom SRT stream in caller mode using the displayed destination, port and passphrase. Start with H.264.',
     'Start streaming on the phone. Wait for Phone · Live, then use the camera preview button. Video stays on the local network.'],
    'Waiting for video? Confirm the Mac address and stream settings, select Start / retry and restart streaming on the phone.']
@@ -52,7 +52,7 @@ export const guides = [
   ['Recover after a dropped connection', [
     'Release all controls. If the rig keeps moving, use its physical stop or switch off motor power.',
     'Check the OLED network and battery status. In OpenRig, reconnect using your original method. Cloud users can open Connection history for recent status changes.',
-    'Wait for fresh readings. Start a new gesture with the wheels raised before returning the rig to the ground.'],
+    'Wait for fresh readings. Press a direction again when the rig reports ready.'],
    'For a repeatable problem, choose Field note and describe the connection method, what you pressed and what happened.']
  ]]
 ];
@@ -74,13 +74,29 @@ export function mountHelp(showWorkspace) {
  const css=el('link'); css.rel='stylesheet'; css.href='/help.css'; document.head.append(css);
  const page=el('main',null,'help-page'); page.id='help-page';
  const title=el('h1','OpenRig help'); title.tabIndex=-1; page.append(title,el('p','Choose a task for steps and troubleshooting.'));
+ const guideText=(tag,line,cls)=>{
+   const node=el(tag,null,cls);
+   // Match complete control labels, longest first. Keep hardware, OS, and phone instructions as text.
+   const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   const re=new RegExp('(?<![\\w-])('+controlNames.slice().sort((a,b)=>b.length-a.length).map(escape).join('|')+')(?![\\w-])','g');
+   let end=0;
+   for(const m of line.matchAll(re)){
+     node.append(line.slice(end,m.index));
+     const b=button(m[0],()=>locateControl(m[0],showWorkspace));b.className='help-control';b.title='Show where to find '+m[0];node.append(b);end=m.index+m[0].length;
+   }
+   node.append(line.slice(end));return node;
+ };
+ const card=el('section',null,'bridge-guide');card.id='mac-bridge';
+ card.innerHTML='<small>LOCAL WI-FI · macOS</small><h2>Set up the Mac bridge</h2><p>Use the hosted controller on the same Wi-Fi as the rig. Each Mac that drives this way needs its own bridge and USB pairing. No Firebase account is required.</p><a class="bridge-download" href="/openrig-mac-bridge.zip" download>Download Mac bridge (.zip)</a> <a href="https://github.com/wareabouts/open-rig" target="_blank" rel="noopener">View source on GitHub ↗</a><ol><li><strong>Start the bridge.</strong> Unzip the folder and open <b>Start OpenRig Bridge.command</b>. Keep its Terminal window open while driving. If Python is missing, install <a href="https://www.python.org/downloads/macos/" target="_blank" rel="noopener">Python 3.9 or newer for macOS</a> and reopen the launcher.</li><li><strong>Pair this Mac once.</strong> Open the <a href="http://127.0.0.1:8766/#pair-this-mac" target="_blank" rel="noopener">local pairing page ↗</a> in Chrome. With the rig and bench power off, plug in USB. On that page, use <b>OpenRig → USB ports → Connect USB</b>. Under <b>Add Wi-Fi network</b>, enter your 2.4 GHz network and choose <b>Save and join</b>. Wait for the rig’s IP address.</li><li><strong>Drive from the website.</strong> Choose <b>Disconnect</b> on the local page, unplug USB and switch on the rig. Return to this tab. </li></ol><p class="help-tip">If the local page will not open, check that the launcher is still running. If the rig is missing, check the network shown on its OLED and repeat USB pairing on this Mac. The optional phone video receiver also needs FFmpeg with SRT support.</p>';
+ card.querySelector('li:last-child').append(guideText('span','Choose OpenRig → Connect Wi-Fi, then select the rig and Allow control in the bridge prompt. Next time, start the bridge and go straight to Connect Wi-Fi.'));
+ page.append(card,el('p','Click an underlined control name to see where it is. This does not connect or move the rig.'));
  const tourButton=button('Replay welcome tour',()=>start(tourButton)); page.append(tourButton);
  for(const [group,items] of guides){
    const section=el('section'); section.append(el('h2',group));
    for(const [label,lines,tip] of items){
      const entry=el('details'), list=el('ol');
-     for(const line of lines)list.append(el('li',line));
-     entry.append(el('summary',label),list,el('p',tip,'help-tip')); section.append(entry);
+     for(const line of lines)list.append(guideText('li',line));
+     entry.append(el('summary',label),list,guideText('p',tip,'help-tip')); section.append(entry);
    }
    page.append(section);
  }
@@ -90,7 +106,7 @@ export function mountHelp(showWorkspace) {
    byId('drawer').hidden=true;
    title.focus();
  });help.id='help-tab';help.setAttribute('aria-controls',page.id);byId('sequence-tab').after(help);
- const settings=el('section');settings.append(el('h3','Getting started'));
+ const settings=el('section');settings.id='welcome-settings';
  const replay=button('Replay welcome tour',()=>start(replay));
  const result=el('p');result.setAttribute('role','status');
  const reset=button('Show tour on next visit',()=>{
@@ -103,18 +119,29 @@ export function mountHelp(showWorkspace) {
  const count=el('small'),heading=el('h2'),body=el('p'),progress=el('progress'),actions=el('div',null,'welcome-actions');
  heading.id='welcome-title';heading.tabIndex=-1;dlg.setAttribute('aria-describedby','welcome-copy');body.id='welcome-copy';
  progress.max=steps.length;progress.setAttribute('aria-label','Tour progress');
- let index=0,opener;
+ const ring=el('div',null,'tour-ring');ring.setAttribute('aria-hidden','true');dlg.append(ring);
+ let index=0,opener,restoreDrawer=false;
  const skip=button('Skip tour',()=>dlg.close()),prev=button('Back',()=>draw(index-1)),next=button('Next',()=>index===steps.length-1?dlg.close():draw(index+1));
  next.className='primary';actions.append(skip,prev,next);dlg.append(count,progress,heading,body,actions);document.body.append(dlg);
  function draw(i){index=i;const [section,name,copy]=steps[i];count.textContent='Step '+(i+1)+' of '+steps.length+' · '+section;
-   progress.value=i+1; heading.textContent=name;body.textContent=copy;prev.disabled=i===0;next.textContent=i===steps.length-1?'Finish':'Next';heading.focus();}
- function start(from){opener=from;dlg.showModal();draw(0);}
+   progress.value=i+1; heading.textContent=name;body.textContent=copy;prev.disabled=i===0;next.textContent=i===steps.length-1?'Finish':'Next';heading.focus({preventScroll:true});position();}
+ function position(){
+   if(!dlg.open)return;
+   const target=document.querySelector(controlId(steps[index][3]));if(!target)return;
+   const r=target.getBoundingClientRect(),gap=12;
+   Object.assign(ring.style,{top:r.top-3+'px',left:r.left-3+'px',width:r.width+6+'px',height:r.height+6+'px'});
+   dlg.style.left=Math.max(8,Math.min(innerWidth-dlg.offsetWidth-8,r.left))+'px';
+   dlg.style.top=Math.max(8,Math.min(innerHeight-dlg.offsetHeight-8,r.bottom+gap))+'px';
+ }
+ window.addEventListener('resize',position);
+ window.addEventListener('scroll',position,true);
+ function start(from){opener=from;restoreDrawer=!byId('drawer').hidden;if(restoreDrawer)byId('drawer').hidden=true;dlg.showModal();draw(0);}
  // Keep tour keys out of the planner’s document-level rehearsal shortcuts.
  dlg.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dlg.close();}else e.stopPropagation();});
  dlg.addEventListener('cancel',e=>{e.preventDefault();dlg.close();});
- dlg.addEventListener('close',()=>{try{localStorage.setItem(TOUR_KEY,'done');}catch{}(opener||help).focus();});
+ dlg.addEventListener('close',()=>{try{localStorage.setItem(TOUR_KEY,'done');}catch{}if(restoreDrawer)byId('drawer').hidden=false;(opener||help).focus();});
  let seen;try{seen=localStorage.getItem(TOUR_KEY);}catch{seen=true;}
- function openHelpLink(){if(location.hash==='#help'&&!document.querySelector('dialog[open]'))help.click();}
+ function openHelpLink(){if(['#help','#bridge'].includes(location.hash)&&!document.querySelector('dialog[open]')){help.click();if(location.hash==='#bridge')requestAnimationFrame(()=>card.scrollIntoView({block:'start'}));}}
  window.addEventListener('hashchange',openHelpLink);
  if(shouldWelcome(seen,new URL(location.href),Boolean(document.querySelector('dialog[open]'))))start(null);
  else openHelpLink();

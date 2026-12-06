@@ -163,3 +163,5 @@ body[data-workspace=remote] .manual .manual-actions{display:flex;flex-wrap:wrap}
 .wifi-form [data-result]{color:var(--bad)}
 
 #notice:not(.error){display:none}
+
+.connection-popover .pairing-target{outline:2px solid var(--accent);outline-offset:1px}

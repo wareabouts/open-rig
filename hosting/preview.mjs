@@ -1,3 +1,4 @@
+import {mountSettings} from './settings.mjs';
 import {mountHelp} from './help.mjs';
 import {status,command,cloudHeadStatus,recordHeadEdge} from './usb-panel.mjs';
 
@@ -32,6 +33,7 @@ export function setupPreview(showWorkspace){
   window.addEventListener('hashchange',showDevice);
   showDevice();
   mountHelp(showWorkspace);
+  mountSettings();
   for(const id of ['teaching-settings','live-tab','open-live','network-settings']){
     const widget=document.getElementById(id);
     if(widget){widget.inert=true;widget.style.setProperty('display','none','important');}

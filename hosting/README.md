@@ -9,7 +9,7 @@ Use [OpenRig](https://openrig-cd7c9.web.app/#wifi) in desktop Chrome or Edge for
 
 The rig needs outbound internet access and a synchronized clock. The operator can use another network. High latency can interrupt motion. The firmware checks command age, boot and session identity, and stops an expired manual hold. Losing the cloud session requires an explicit reconnect. The physical stop button still works. Test Stop and release at low speed with someone beside the rig before remote operation. The cloud does not relay video.
 
-The optional Mac bridge works on the LAN and receives local SRT camera video. Run `.venv/bin/python usb_bridge_server.py --port 8766` on the Mac. Use OpenRig → Local Mac bridge for local control or Phone → Connect receiver for video. Mac operation uses its own USB/LAN pairing. Cloud pairing alone does not grant a Mac the LAN pairing key.
+The optional Mac bridge works on the LAN and receives local SRT camera video. For a new Mac, use [the bridge download and pairing guide](https://openrig-cd7c9.web.app/#bridge). The ZIP contains the launcher and verified serial library. Python 3.9 or newer is required. In a development checkout you can also run `.venv/bin/python usb_bridge_server.py --port 8766`. Use OpenRig → Local Mac bridge for local control or Phone → Connect receiver for video. Mac operation uses its own USB/LAN pairing. Cloud pairing alone does not grant a Mac the LAN pairing key.
 
 ## Developer access and verification
 

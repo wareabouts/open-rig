@@ -15,3 +15,32 @@ body[data-workspace="help"] #help-tab{background:var(--surface);color:var(--acce
 .welcome-tour progress{display:block;width:100%;height:5px;margin:10px 0 24px;accent-color:var(--accent)}
 .welcome-actions{display:flex;align-items:center;gap:8px;margin-top:20px}
 .welcome-actions button:first-child{margin-right:auto}
+.help-page .bridge-guide{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px 22px;margin:20px 0}
+.bridge-guide h2{font-size:21px;margin:3px 0 6px}.bridge-guide small{letter-spacing:.09em;font-weight:700;color:var(--text-muted)}
+.help-page a,.help-page button.help-control{color:var(--accent)}.help-page a.bridge-download{display:inline-block;background:var(--accent);color:var(--bg,#111);padding:9px 13px;border-radius:6px;margin-right:12px;font-weight:700;text-decoration:none}
+.help-page button.help-control{display:inline;margin:0;padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer}
+.control-located{outline:3px solid var(--accent)!important;outline-offset:2px}
+.control-location{position:fixed;z-index:1000;pointer-events:none;background:var(--accent);color:var(--bg,#111);max-width:calc(100vw - 16px);font-size:13px;font-weight:700;padding:6px 10px;border-radius:5px}
+.welcome-tour{position:fixed;inset:auto;margin:0;max-height:85dvh;overflow:visible}
+.welcome-tour::backdrop{background:transparent}
+.tour-ring{position:fixed;pointer-events:none;box-sizing:border-box;border:3px solid var(--accent);border-radius:7px;box-shadow:0 0 0 200vmax rgb(0 0 0 / 62%);z-index:-1}
+@media(max-height:420px){.welcome-tour{padding:10px;font-size:12px}.welcome-tour progress{margin:3px 0}.welcome-actions{margin-top:4px}}
+#drawer{box-sizing:border-box;width:min(590px,100vw);padding:0 20px 24px;scroll-padding-top:0}
+#drawer .drawer-top{top:0;z-index:3;margin:0 -20px;padding:12px 20px;background:var(--surface);font-size:19px}
+#drawer .settings-index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0}
+.settings-index small{grid-column:1/-1;font-size:10px;letter-spacing:.12em;color:var(--text-muted)}
+.settings-index button{display:flex;align-items:center;text-align:left;gap:7px;min-height:34px}
+.settings-index button[aria-current]{border-color:var(--accent);color:var(--accent)}
+#drawer .settings-chapter{margin:0;padding:18px 0!important;border:0;border-top:1px solid var(--border);border-radius:0;scroll-margin-top:54px}
+#drawer .settings-chapter h2{display:flex;align-items:center;gap:9px;margin:0;font-size:18px;letter-spacing:-.02em}
+.settings-chapter h2 svg{width:16px;height:16px;color:var(--accent)}
+#drawer .chapter-description{font-size:13px;line-height:1.5;margin:5px 0 14px;color:var(--text-muted)}
+#drawer .settings-chapter .panel-label,#drawer .settings-chapter legend{font-size:12px;font-weight:700}
+#drawer .settings-chapter h2:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#drawer #base-direction-settings{gap:6px}#drawer #base-direction-settings .chapter-description{margin-bottom:5px}
+#drawer #rig-settings fieldset{padding:10px 12px}#drawer #rig-settings legend{color:var(--text)}
+#drawer #welcome-settings button{margin:0 5px 5px 0}#drawer .settings-chapter [hidden]{display:none!important}
+@media(max-width:480px){#drawer{width:100vw;padding-inline:12px}#drawer .drawer-top{margin-inline:-12px;padding-inline:12px}#drawer .settings-index{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#drawer .settings-to-top{margin-left:auto;margin-right:7px;font-size:12px}
+.welcome-tour h2:focus{outline:none}
+#wifi-link a{color:#9bd9ff}

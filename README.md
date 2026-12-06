@@ -1,15 +1,16 @@
 # OpenRig
 
+[Hosted controller](https://openrig-cd7c9.web.app/) · [Mac bridge download and first-time pairing](https://openrig-cd7c9.web.app/#bridge)
+
 OpenRig is a camera tripod with a motorized base, a Bluetooth gimbal and a one-button display. The ESP32 on the rig handles the motors and sensors. The browser controller lets you drive, aim the camera and plan shots.
 
 **[Open the controller](https://openrig-cd7c9.web.app)** in desktop Chrome or Edge. The welcome tour introduces the controls. Open the [Help tab](https://openrig-cd7c9.web.app/#help) for setup walkthroughs, or **Settings → Replay welcome tour** to start again. No hardware or account is needed to explore the planner.
 
 ## First connection
 
-1. Switch off rig and bench power. Connect the ESP32 to the computer with a USB data cable.
-2. In the hosted app, choose **OpenRig → Connect USB**, select the serial port and wait for the firmware build to appear. **Add Wi-Fi network → Save and join** saves a 2.4 GHz network. **Upgrade** shows the available firmware.
-3. Choose your control link. Local Wi-Fi uses a paired Mac running the [local bridge](USB-CONTROL.md). Cloud control requires an approved Google account and USB pairing. The [hosting guide](hosting/README.md) covers setup.
-4. Before powering the wheels, disconnect USB in the app and unplug the cable. Support both wheels for the first low-speed test. Release the controls and check that both wheels stop. Keep the physical power switch within reach.
+1. **For local driving**, open [Mac bridge setup](https://openrig-cd7c9.web.app/#bridge). Download and start the bridge, then use its local page to pair the rig over USB and save Wi-Fi. Each Mac gets its own pairing key.
+2. **For cloud control**, use the [hosted USB setup](https://openrig-cd7c9.web.app/#wifi) and an approved Google account. See the [hosting guide](hosting/README.md) for account pairing.
+3. Disconnect USB in the app and unplug the cable before switching on motor power. For local driving, choose **OpenRig → Connect Wi-Fi → Allow control** on the hosted site. **Upgrade** checks for firmware updates.
 
 **Posed Path previews motion in the browser.** To drive the physical rig, use **Remote Control → Live base**. Wi-Fi feedback can pause and gimbal discovery can need a retry. See the [measured limits](docs/NETWORK.md) before relying on the rig for a shot.
 

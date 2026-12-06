@@ -1,0 +1,9 @@
+OpenRig Mac Bridge
+
+1. Unzip this folder and keep it together, for example in Applications. Use desktop Chrome on the Mac. The launcher needs Python 3.9 or newer. If needed, install Python 3 from https://www.python.org/downloads/macos/ first.
+2. Open Start OpenRig Bridge.command. Or open Terminal in this folder and run python3 -I start_bridge.py. Wait for http://127.0.0.1:8766 to appear. Keep this window open while driving. Control-C stops the bridge.
+3. On this Mac, open http://127.0.0.1:8766/ in Chrome. With rig power off, connect the ESP32 by USB data cable. Click the OpenRig chip, choose the ESP32 serial port and Connect USB. Use Add Wi-Fi network → Save and join with your 2.4 GHz network. This pairs THIS Mac and rig. Wait for Wi-Fi joined, then disconnect USB in the app and unplug the cable.
+4. Switch on the rig. Use https://openrig-cd7c9.web.app/ on this Mac. Click OpenRig → Connect Wi-Fi, select the rig and Allow control. Allow Chrome local-network access if prompted. Use Remote Control → Live base. No Firebase account is required for this connection.
+5. Next time, just start the bridge and use Connect Wi-Fi. Pairing and journals stay in ~/Library/Application Support/OpenRig Bridge. Keep this folder private. If you got a different rig or a new network, repeat USB setup.
+
+If macOS blocks the launcher, consult the normal macOS approval process for a download you trust. Do not disable Gatekeeper. If localhost is unavailable, check the Terminal window for startup errors. Close a previous bridge before starting a second copy. An optional phone-video receiver also needs a local FFmpeg installation with SRT support. Base and gimbal control do not use FFmpeg.

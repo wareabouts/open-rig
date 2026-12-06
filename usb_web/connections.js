@@ -54,6 +54,14 @@ export function mountConnections({api,openSettings,openLive,getSnapshot}){
  $('usb-connect').onclick=()=>action(()=>api('/api/connect_usb',{port:$('usb').value}));$('disconnect').onclick=()=>action(()=>api('/api/disconnect_usb',{}));$('scan').onclick=scan;function close(){root.hidden=true;chip.setAttribute('aria-expanded','false');}
  $('close').onclick=close;$('settings').onclick=()=>{root.hidden=true;openSettings('network-settings');};$('live').onclick=()=>{root.hidden=true;openLive();};
  chip.setAttribute('aria-expanded','false');chip.onclick=()=>{root.hidden=!root.hidden;chip.setAttribute('aria-expanded',String(!root.hidden));if(!root.hidden){const r=chip.getBoundingClientRect();root.style.left=Math.max(8,Math.min(innerWidth-root.offsetWidth-8,r.left))+'px';root.style.top=Math.min(r.bottom+6,innerHeight-160)+'px';scan();}};document.addEventListener('pointerdown',e=>{if(!root.contains(e.target)&&!chip.contains(e.target))close();});document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ if(location.hash==='#pair-this-mac'){
+   chip.click();
+   const port=$('usb'),button=$('usb-connect');
+   port.classList.add('pairing-target');button.classList.add('pairing-target');
+   const note=document.createElement('p');note.textContent='First pairing on this Mac: select your ESP32 USB port, then choose Connect USB.';
+   note.setAttribute('role','note');port.closest('label').before(note);
+   button.addEventListener('click',()=>{note.remove();port.classList.remove('pairing-target');button.classList.remove('pairing-target');},{once:true});
+ }
  const panel=wifiForm(getSnapshot,b=>api('/api/provision_wifi',b));
  $('usb-connect').after(panel);
  const settings=document.createElement('section');settings.id='network-settings';settings.innerHTML='<div class="panel-label">Rig on local Wi-Fi</div><button data-add>Add Wi-Fi network</button><p data-result role="status"></p><details><summary>Manual connection</summary><label>Rig ID<input data-id placeholder="12 hex digits"></label><label>Rig address<input data-host placeholder="open-rig-….local"></label><button data-manual>Connect paired rig</button></details><p class="muted">Requires the new Wi-Fi firmware. Keys are stored privately on this Mac. Use Live base with base firmware or Live gimbal with gimbal firmware. Planned moves and subject following stay simulated.</p>';

@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+from bridge_paths import DATA
 import re
 import secrets
 import select
@@ -14,7 +15,7 @@ import socket
 import subprocess
 import time
 
-KEYS = Path(__file__).resolve().parent / '.rig' / 'paired.json'
+KEYS = DATA / '.rig' / 'paired.json'
 
 def mac(key, text):
     return hmac.new(bytes.fromhex(key), text.encode(), hashlib.sha256).hexdigest()

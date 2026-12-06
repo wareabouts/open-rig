@@ -1,6 +1,6 @@
 # Blackmagic camera automation groundwork
 
-Researched November 8, 2026. This note builds on [the earlier integration investigation](../BLACKMAGIC-CAMERA-RESEARCH.md). No phone connection, camera-setting change, recording command or certificate-trust change was made during this research.
+Researched November 8, 2026. This note builds on [the earlier integration investigation](history/BLACKMAGIC-CAMERA-RESEARCH.md). No phone connection, camera-setting change, recording command or certificate-trust change was made during this research.
 
 ## What is established
 
@@ -20,7 +20,7 @@ The published August 2025 REST manual targets hardware cameras. It supplies `/co
 
 Those resources and semantics come from the [official REST manual](https://documents.blackmagicdesign.com/DeveloperManuals/RESTAPIforBlackmagicCameras.pdf), not a successful Pixel test. The manual also documents WebSocket property notifications. It does not settle the phone app's authentication requirements or endpoint parity.
 
-The local project previously verified encrypted SRT video from Alex's Pixel 9 Pro, Blackmagic 3.5.1.0044. Its HTTPS server became reachable at the phone-advertised port 4444 after enabling macOS Local Network permission, but certificate verification failed because the certificate was self-signed. That was reachability evidence only; no camera API read/write was validated. See the [recorded device evidence](../BLACKMAGIC-CAMERA-RESEARCH.md).
+The local project previously verified encrypted SRT video from Alex's Pixel 9 Pro, Blackmagic 3.5.1.0044. Its HTTPS server became reachable at the phone-advertised port 4444 after enabling macOS Local Network permission, but certificate verification failed because the certificate was self-signed. That was reachability evidence only; no camera API read/write was validated. See the [recorded device evidence](history/BLACKMAGIC-CAMERA-RESEARCH.md).
 
 ## Recommended integration
 

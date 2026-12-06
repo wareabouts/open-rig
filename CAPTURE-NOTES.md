@@ -60,7 +60,7 @@ The binary record walk follows the header and type layout documented in [Wiresha
 
 Alex confirmed the first capture used the default 120-degree panorama. The second capture, `hohem-three-modes-2026-10-26.pklg`, contains 785 records and 69 ACL packets. Alex ran 3x3 grid, 120 degrees, then Clone Me, with pauses between modes. Recording was stopped and saved at UI time 11:52:13.870.
 
-`python3 compare_captures.py` validates record boundaries, ACL/L2CAP sizes, and checksums of complete application frames, and exports `three-modes-att.csv`. All 63 complete application frames in the second capture pass the checksum rule. All 17 movement writes have a subsequent `0x6C` notification.
+`python3 research/compare_captures.py` validates record boundaries, ACL/L2CAP sizes, and checksums of complete application frames, and exports `three-modes-att.csv`. All 63 complete application frames in the second capture pass the checksum rule. All 17 movement writes have a subsequent `0x6C` notification.
 
 The script's UTC clock formatting reproduces the saved file's UI clock labels. Applying the Los Angeles timezone to the stored values instead produces the earlier seven-hour discrepancy. Use the UI clock convention for these captures; do not interpret the labels as UTC wall time.
 
@@ -300,4 +300,4 @@ support. In-app browser camera permission is working after user approval.
 
 ## 2026-10-26: readback and mode investigation
 
-See [INVESTIGATION-2026-10-26.md](INVESTIGATION-2026-10-26.md) for new journal paths. Traced84 angles/status and34/35versions now verified live. Temporary7C changes from All Lock2 to Pan Follow0 removed the pan plateau under the tested conditions; full57settings restored afterward. Dedicated6Ejoystick still plateaued inAllLock.0x56response is raw-only and must not use57decoder. No native acceleration field or world-frame absolute positioning established.
+See [INVESTIGATION-2026-10-26.md](docs/history/INVESTIGATION-2026-10-26.md) for new journal paths. Traced84 angles/status and34/35versions now verified live. Temporary7C changes from All Lock2 to Pan Follow0 removed the pan plateau under the tested conditions; full57settings restored afterward. Dedicated6Ejoystick still plateaued inAllLock.0x56response is raw-only and must not use57decoder. No native acceleration field or world-frame absolute positioning established.

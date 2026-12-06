@@ -1,0 +1,88 @@
+{
+  "rules": {
+    "fieldNotes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && $id.matches(/^[0-9a-f-]{36}$/)",
+          ".validate": "newData.hasChildren(['text','context','status','createdAt'])",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000"
+          },
+          "context": {
+            ".validate": "newData.isString() && newData.val().length <= 12000"
+          },
+          "status": {
+            ".validate": "newData.val() === 'open' || newData.val() === 'done'"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val()>0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "rigRegistry": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com'",
+      "$unit": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com'",
+        ".validate": "$unit.matches(/^[A-Za-z0-9]{20,36}$/) && newData.isString() && newData.val().matches(/^[0-9a-f]{12}$/)"
+      }
+    },
+    "rigLive": {
+      "$unit": {
+        "report": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com'",
+          ".write": "(auth != null && auth.uid === $unit && auth.token.firebase.sign_in_provider === 'anonymous') && root.child('rigRegistry').child($unit).exists()",
+          ".validate": "newData.hasChildren(['at','board']) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('at').val() >= now-5000 && newData.child('board').child('rig_id').val() === root.child('rigRegistry').child($unit).val()"
+        },
+        "control": {
+          ".read": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com') || ((auth != null && auth.uid === $unit && auth.token.firebase.sign_in_provider === 'anonymous') && root.child('rigRegistry').child($unit).exists())",
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com') && root.child('rigRegistry').child($unit).exists() && newData.exists() && (!data.exists() || data.child('at').val() < now-2500 || (newData.child('session').val() === data.child('session').val() && newData.child('seq').val() > data.child('seq').val()))",
+          ".validate": "newData.hasChildren(['session','at','seq','boot','events'])",
+          "session": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{24}$/)"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() >= now-1500 && newData.val() <= now+1500"
+          },
+          "seq": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 2147483647"
+          },
+          "boot": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{16}$/)"
+          },
+          "events": {
+            ".validate": "newData.isString() && newData.val().length <= 850"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "rigDiagnostics": {
+      "$unit": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com'",
+        "$slot": {
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && auth.token.email === 'alexdfiel@gmail.com') && root.child('rigRegistry').child($unit).exists() && newData.exists() && $slot.matches(/^(0|[1-9]|[12][0-9]|3[01])$/)",
+          ".validate": "newData.hasChildren(['started','attempt','events']) && (!data.exists() || newData.child('started').val() > data.child('started').val() || (newData.child('started').val() === data.child('started').val() && newData.child('attempt').val() === data.child('attempt').val()))",
+          "started": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 60000"
+          },
+          "attempt": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+          },
+          "events": {
+            ".validate": "newData.isString() && newData.val().length > 2 && newData.val().length <= 65536"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}

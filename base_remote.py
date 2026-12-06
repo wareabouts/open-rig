@@ -39,6 +39,8 @@ class BaseRemote:
             now=time.monotonic()
             if b.usb!='connected' or b.board.get('firmware')!='base-remote-v1' or now-b.updated>.5:
                 self.end();raise ValueError('Connect the rig with base remote firmware and wait for fresh status.')
+            if b.board.get('teach_active'):
+                self.end();raise ValueError('On-rig teaching owns motion. Use Stop to cancel it before remote driving.')
             if kind=='enable':
                 if not b.board.get('on_screen_enable'):
                     raise ValueError('Upload the updated firmware over USB to enable driving from the app.')

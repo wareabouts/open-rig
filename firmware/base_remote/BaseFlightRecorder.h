@@ -4,7 +4,7 @@
 // Flash is touched only before a hold starts or after outputs are disabled.
 // Recent moving telemetry stays in RAM until then; sudden power loss can lose it.
 class BaseFlightRecorder {
- struct Sample {uint32_t ms;int left,right;int64_t lc,rc;uint8_t health;uint32_t loopGap,commandGap;};
+ struct Sample {uint32_t ms;int left,right;int64_t lc,rc;uint8_t health;uint32_t loopGap,commandGap;int batteryMv,trackingError,pacePercent;};
  struct Note {char kind[24],reason[96];uint32_t ms,session,hold;};
  Note notes[16];unsigned noteCount=0;
  Sample samples[32];unsigned head=0,count=0;uint32_t sampledAt=0;
@@ -19,9 +19,9 @@ public:
   if(noteCount==16){noteDrops++;return;}
   auto& n=notes[noteCount++];snprintf(n.kind,sizeof(n.kind),"%s",kind);snprintf(n.reason,sizeof(n.reason),"%s",reason);n.ms=ms;n.session=session;n.hold=hold;
  }
- void sample(uint32_t ms,int l,int r,int64_t lc,int64_t rc,uint8_t health,uint32_t loopGap=0,uint32_t commandGap=0){
+ void sample(uint32_t ms,int l,int r,int64_t lc,int64_t rc,uint8_t health,uint32_t loopGap=0,uint32_t commandGap=0,int batteryMv=0,int trackingError=0,int pacePercent=100){
   if(ms-sampledAt<250)return;sampledAt=ms;
-  samples[head]={ms,l,r,lc,rc,health,loopGap,commandGap};head=(head+1)%32;if(count<32)count++;else overwritten++;
+  samples[head]={ms,l,r,lc,rc,health,loopGap,commandGap,batteryMv,trackingError,pacePercent};head=(head+1)%32;if(count<32)count++;else overwritten++;
  }
  void event(const char* kind,const char* reason,uint32_t ms,uint32_t session,uint32_t hold){
   if(!healthy)return;
@@ -34,7 +34,7 @@ public:
   char line[384];bool ok=true;
   for(unsigned i=0;i<count;i++){
    auto &s=samples[(head+32-count+i)%32];
-   int n=snprintf(line,sizeof(line),"{\"boot\":%lu,\"ms\":%lu,\"event\":\"sample\",\"left_rate\":%d,\"right_rate\":%d,\"left_counts\":%lld,\"right_counts\":%lld,\"health_bits\":%u,\"max_loop_us\":%lu,\"max_update_gap_ms\":%lu}\n",(unsigned long)boot,(unsigned long)s.ms,s.left,s.right,(long long)s.lc,(long long)s.rc,s.health,(unsigned long)s.loopGap,(unsigned long)s.commandGap);
+   int n=snprintf(line,sizeof(line),"{\"boot\":%lu,\"ms\":%lu,\"event\":\"sample\",\"left_rate\":%d,\"right_rate\":%d,\"left_counts\":%lld,\"right_counts\":%lld,\"health_bits\":%u,\"max_loop_us\":%lu,\"max_update_gap_ms\":%lu,\"battery_mv\":%d,\"tracking_error_counts\":%d,\"path_pace_percent\":%d}\n",(unsigned long)boot,(unsigned long)s.ms,s.left,s.right,(long long)s.lc,(long long)s.rc,s.health,(unsigned long)s.loopGap,(unsigned long)s.commandGap,s.batteryMv,s.trackingError,s.pacePercent);
    ok=ok&&n>0&&n<int(sizeof(line))&&f.write((const uint8_t*)line,n)==size_t(n);
   }
   for(unsigned i=0;i<noteCount;i++){

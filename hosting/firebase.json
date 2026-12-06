@@ -1,0 +1,18 @@
+{
+  "auth":{"providers":{"anonymous":true,"googleSignIn":{"oAuthBrandDisplayName":"OpenRig","supportEmail":"alex@alexfiel.com","authorizedRedirectUris":["https://openrig-cd7c9.web.app/auth-return.html","https://openrig-cd7c9.firebaseapp.com/__/auth/handler"]}}},
+  "database":{"rules":"database.rules.json"},
+  "hosting": {
+    "predeploy": ["python3 \"$PROJECT_DIR/prepare.py\""],
+    "public": "public",
+    "ignore": ["**/.*", "**/node_modules/**"],
+    "headers": [
+      {"source":"**","headers":[
+        {"key":"Permissions-Policy","value":"usb=(self), serial=(self), hid=(), bluetooth=(), camera=(), microphone=(), gamepad=(self), local-network-access=(self \"http://127.0.0.1:8766\"), loopback-network=(self \"http://127.0.0.1:8766\")"},
+        {"key":"Content-Security-Policy","value":"default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://openrig-cd7c9-default-rtdb.firebaseio.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src http://127.0.0.1:8766; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"},
+        {"key":"Cache-Control","value":"no-cache"},
+        {"key":"Referrer-Policy","value":"no-referrer"}
+      ]},
+      {"source":"**/*.mjs","headers":[{"key":"Content-Type","value":"text/javascript; charset=utf-8"}]}
+    ]
+  }
+}

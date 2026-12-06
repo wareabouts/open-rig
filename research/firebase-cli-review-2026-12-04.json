@@ -1,0 +1,2031 @@
+{
+  "versions": {
+    "firebase-tools": [
+      "15.32.1"
+    ],
+    "pkce-challenge": [
+      "5.0.1"
+    ],
+    "yoctocolors-cjs": [
+      "2.1.3"
+    ],
+    "jws": [
+      "4.0.1"
+    ],
+    "deep-freeze": [
+      "0.0.1"
+    ],
+    "tinyglobby": [
+      "0.2.17"
+    ],
+    "triple-beam": [
+      "1.4.1"
+    ],
+    "update-notifier-cjs": [
+      "5.1.7"
+    ],
+    "cjson": [
+      "0.3.3"
+    ],
+    "zod": [
+      "4.6.5"
+    ],
+    "pg-int8": [
+      "1.0.1"
+    ],
+    "destroy": [
+      "1.2.0"
+    ],
+    "stubs": [
+      "3.0.0"
+    ],
+    "discontinuous-range": [
+      "1.0.0"
+    ],
+    "events-listener": [
+      "1.1.0"
+    ],
+    "lodash.includes": [
+      "4.3.0"
+    ],
+    "lodash": [
+      "4.18.1"
+    ],
+    "on-headers": [
+      "1.1.0"
+    ],
+    "formdata-polyfill": [
+      "4.0.10"
+    ],
+    "process-nextick-args": [
+      "2.0.1"
+    ],
+    "shebang-regex": [
+      "3.0.0"
+    ],
+    "eventsource": [
+      "3.0.7"
+    ],
+    "thenify": [
+      "3.3.1"
+    ],
+    "json-ptr": [
+      "3.1.1"
+    ],
+    "jwa": [
+      "2.0.1"
+    ],
+    "web-streams-polyfill": [
+      "3.3.3"
+    ],
+    "is-wsl": [
+      "1.1.0"
+    ],
+    "supports-hyperlinks": [
+      "3.2.0"
+    ],
+    "toidentifier": [
+      "1.0.1"
+    ],
+    "typedarray-to-buffer": [
+      "3.1.5"
+    ],
+    "extend": [
+      "3.0.2"
+    ],
+    "stream-chain": [
+      "4.2.6"
+    ],
+    "wcwidth": [
+      "1.0.1"
+    ],
+    "ret": [
+      "0.1.15"
+    ],
+    "make-dir": [
+      "3.1.0"
+    ],
+    "mimic-fn": [
+      "2.1.0"
+    ],
+    "strip-ansi": [
+      "7.2.0",
+      "6.0.1"
+    ],
+    "content-type": [
+      "2.1.0",
+      "1.0.5"
+    ],
+    "xdg-basedir": [
+      "4.0.0"
+    ],
+    "async-lock": [
+      "1.4.1"
+    ],
+    "call-me-maybe": [
+      "1.0.2"
+    ],
+    "eventsource-parser": [
+      "3.1.1"
+    ],
+    "proxy-agent": [
+      "6.5.0"
+    ],
+    "has-yarn": [
+      "2.1.0"
+    ],
+    "es-errors": [
+      "1.3.0"
+    ],
+    "is-obj": [
+      "2.0.0"
+    ],
+    "unique-string": [
+      "2.0.0"
+    ],
+    "node-domexception": [
+      "1.0.0"
+    ],
+    "agent-base": [
+      "7.1.4"
+    ],
+    "chardet": [
+      "2.2.0"
+    ],
+    "text-decoder": [
+      "1.2.7"
+    ],
+    "ms": [
+      "2.1.2",
+      "2.0.0",
+      "2.1.3"
+    ],
+    "@electric-sql/pglite": [
+      "0.3.16",
+      "0.2.17"
+    ],
+    "content-disposition": [
+      "1.1.0",
+      "0.5.4"
+    ],
+    "math-intrinsics": [
+      "1.1.0"
+    ],
+    "methods": [
+      "1.1.2"
+    ],
+    "lodash.isstring": [
+      "4.0.1"
+    ],
+    "has-tostringtag": [
+      "1.0.2"
+    ],
+    "abort-controller": [
+      "3.0.0"
+    ],
+    "mz": [
+      "2.7.0"
+    ],
+    "stream-shift": [
+      "1.0.3"
+    ],
+    "strip-json-comments": [
+      "2.0.1"
+    ],
+    "lru-cache": [
+      "7.18.3",
+      "10.4.3"
+    ],
+    "imurmurhash": [
+      "0.1.4"
+    ],
+    "bl": [
+      "4.1.0"
+    ],
+    "url-join": [
+      "0.0.1"
+    ],
+    "join-path": [
+      "1.1.1"
+    ],
+    "chownr": [
+      "3.0.0"
+    ],
+    "type-fest": [
+      "0.20.2"
+    ],
+    "commander": [
+      "5.1.0",
+      "10.0.1",
+      "2.20.3"
+    ],
+    "require-directory": [
+      "2.1.1"
+    ],
+    "proxy-addr": [
+      "2.0.8"
+    ],
+    "depd": [
+      "2.0.0"
+    ],
+    "core-util-is": [
+      "1.0.3"
+    ],
+    "duplexify": [
+      "4.1.3"
+    ],
+    "abbrev": [
+      "5.0.0"
+    ],
+    "ci-info": [
+      "2.0.0"
+    ],
+    "rimraf": [
+      "5.0.10"
+    ],
+    "escalade": [
+      "3.2.0"
+    ],
+    "crc32-stream": [
+      "6.0.0"
+    ],
+    "node-fetch": [
+      "3.3.2",
+      "2.7.0"
+    ],
+    "ip-address": [
+      "10.7.3"
+    ],
+    "range-parser": [
+      "1.2.1"
+    ],
+    "valid-url": [
+      "1.0.9"
+    ],
+    "color-string": [
+      "2.1.4"
+    ],
+    "side-channel-list": [
+      "1.0.1"
+    ],
+    "tsscmp": [
+      "1.0.6"
+    ],
+    "randexp": [
+      "0.4.6"
+    ],
+    "deep-extend": [
+      "0.6.0"
+    ],
+    "balanced-match": [
+      "1.0.2"
+    ],
+    "progress": [
+      "2.0.3"
+    ],
+    "lodash.once": [
+      "4.1.1"
+    ],
+    "bytes": [
+      "3.1.2"
+    ],
+    "pg-protocol": [
+      "1.16.1"
+    ],
+    "retry": [
+      "0.13.1"
+    ],
+    "csv-parse": [
+      "7.0.3"
+    ],
+    "char-regex": [
+      "1.0.2"
+    ],
+    "call-bind-apply-helpers": [
+      "1.0.2"
+    ],
+    "json-parse-helpfulerror": [
+      "1.0.3"
+    ],
+    "heap-js": [
+      "2.7.1"
+    ],
+    "object-hash": [
+      "3.0.0"
+    ],
+    "base64-js": [
+      "1.5.1"
+    ],
+    "buffer-crc32": [
+      "1.0.0"
+    ],
+    "ast-types": [
+      "0.13.4"
+    ],
+    "express": [
+      "4.22.3",
+      "5.2.1"
+    ],
+    "basic-auth": [
+      "2.0.1"
+    ],
+    "encodeurl": [
+      "1.0.2",
+      "2.0.0"
+    ],
+    "signal-exit": [
+      "4.1.0",
+      "3.0.7"
+    ],
+    "configstore": [
+      "5.0.1"
+    ],
+    "wrap-ansi": [
+      "6.2.0",
+      "8.1.0",
+      "7.0.0"
+    ],
+    "y18n": [
+      "5.0.8"
+    ],
+    "once": [
+      "1.4.0"
+    ],
+    "bare-path": [
+      "3.1.2"
+    ],
+    "lodash.isboolean": [
+      "3.0.3"
+    ],
+    "proxy-from-env": [
+      "1.1.0"
+    ],
+    "gaxios": [
+      "6.7.1",
+      "7.1.3",
+      "7.3.1",
+      "8.1.0"
+    ],
+    "crc-32": [
+      "1.2.2"
+    ],
+    "text-hex": [
+      "1.0.0"
+    ],
+    "ignore": [
+      "7.0.12"
+    ],
+    "pg-gateway": [
+      "0.3.0-beta.4"
+    ],
+    "get-uri": [
+      "6.0.5"
+    ],
+    "tcp-port-used": [
+      "1.0.3"
+    ],
+    "string_decoder": [
+      "1.3.0",
+      "1.1.1"
+    ],
+    "merge-descriptors": [
+      "1.0.3",
+      "2.0.0"
+    ],
+    "tslib": [
+      "2.8.1"
+    ],
+    "ajv-formats": [
+      "2.1.1",
+      "3.0.1"
+    ],
+    "array-flatten": [
+      "1.1.1"
+    ],
+    "argparse": [
+      "2.0.1"
+    ],
+    "nan": [
+      "2.29.0"
+    ],
+    "picomatch": [
+      "2.3.2",
+      "4.0.7"
+    ],
+    "safe-buffer": [
+      "5.1.2",
+      "5.2.1"
+    ],
+    "write-file-atomic": [
+      "3.0.3"
+    ],
+    "fuzzy": [
+      "0.1.3"
+    ],
+    "kuler": [
+      "2.0.0"
+    ],
+    "function-bind": [
+      "1.1.2"
+    ],
+    "is-glob": [
+      "4.0.3"
+    ],
+    "cli-table3": [
+      "0.6.5"
+    ],
+    "marked": [
+      "13.0.3"
+    ],
+    "ee-first": [
+      "1.1.1"
+    ],
+    "socks-proxy-agent": [
+      "8.0.5"
+    ],
+    "is-fullwidth-code-point": [
+      "3.0.0"
+    ],
+    "color": [
+      "5.0.3"
+    ],
+    "compress-commons": [
+      "6.0.2"
+    ],
+    "env-paths": [
+      "2.2.1"
+    ],
+    "basic-auth-connect": [
+      "1.1.0"
+    ],
+    "ora": [
+      "5.4.1"
+    ],
+    "yargs-parser": [
+      "20.2.9",
+      "21.1.1"
+    ],
+    "inherits": [
+      "2.0.4"
+    ],
+    "jsonfile": [
+      "6.2.1"
+    ],
+    "is-ci": [
+      "2.0.0"
+    ],
+    "json-bigint": [
+      "1.0.0"
+    ],
+    "lodash.isinteger": [
+      "4.0.4"
+    ],
+    "jsonwebtoken": [
+      "9.0.3"
+    ],
+    "exponential-backoff": [
+      "3.1.3"
+    ],
+    "iconv-lite": [
+      "0.7.3",
+      "0.4.24"
+    ],
+    "postgres-interval": [
+      "1.2.0"
+    ],
+    "anymatch": [
+      "3.1.3"
+    ],
+    "exegesis-express": [
+      "4.0.0"
+    ],
+    "color-name": [
+      "2.1.1",
+      "1.1.4"
+    ],
+    "es-define-property": [
+      "1.0.1"
+    ],
+    "stack-trace": [
+      "0.0.10"
+    ],
+    "pg-pool": [
+      "3.14.0"
+    ],
+    "config-chain": [
+      "1.1.13"
+    ],
+    "async": [
+      "3.2.6"
+    ],
+    "chokidar": [
+      "3.6.0"
+    ],
+    "pg-cloudflare": [
+      "1.4.1"
+    ],
+    "openapi3-ts": [
+      "3.2.0"
+    ],
+    "fresh": [
+      "2.0.0",
+      "0.5.2"
+    ],
+    "undici": [
+      "6.29.0",
+      "8.11.2"
+    ],
+    "get-intrinsic": [
+      "1.3.0"
+    ],
+    "one-time": [
+      "1.0.0"
+    ],
+    "install-artifact-from-github": [
+      "1.8.1"
+    ],
+    "mute-stream": [
+      "2.0.0"
+    ],
+    "fn.name": [
+      "1.1.0"
+    ],
+    "zod-to-json-schema": [
+      "3.25.2"
+    ],
+    "qs": [
+      "6.16.0"
+    ],
+    "js-yaml": [
+      "4.3.2"
+    ],
+    "whatwg-url": [
+      "5.0.0"
+    ],
+    "jackspeak": [
+      "3.4.3"
+    ],
+    "stream-json": [
+      "3.7.0"
+    ],
+    "call-bound": [
+      "1.0.4"
+    ],
+    "proto-list": [
+      "1.2.4"
+    ],
+    "archiver": [
+      "7.0.1"
+    ],
+    "events-universal": [
+      "1.0.1"
+    ],
+    "lodash.isnumber": [
+      "3.0.3"
+    ],
+    "smart-buffer": [
+      "4.2.0"
+    ],
+    "cli-boxes": [
+      "2.2.1"
+    ],
+    "is-binary-path": [
+      "2.1.0"
+    ],
+    "combined-stream": [
+      "1.0.8"
+    ],
+    "p-defer": [
+      "3.0.0"
+    ],
+    "import-lazy": [
+      "2.1.0"
+    ],
+    "cli-highlight": [
+      "2.1.11"
+    ],
+    "dunder-proto": [
+      "1.0.1"
+    ],
+    "path-to-regexp": [
+      "0.1.13",
+      "1.9.0",
+      "8.4.2"
+    ],
+    "hasown": [
+      "2.0.4"
+    ],
+    "safer-buffer": [
+      "2.1.2"
+    ],
+    "moo": [
+      "0.5.3"
+    ],
+    "side-channel-weakmap": [
+      "1.0.2"
+    ],
+    "is-promise": [
+      "4.0.0"
+    ],
+    "is-path-inside": [
+      "3.0.3"
+    ],
+    "tar-stream": [
+      "3.2.2"
+    ],
+    "superstatic": [
+      "10.0.0"
+    ],
+    "bare-fs": [
+      "4.8.2"
+    ],
+    "netmask": [
+      "2.1.1"
+    ],
+    "lodash.camelcase": [
+      "4.3.0"
+    ],
+    "mime-types": [
+      "3.0.2",
+      "2.1.35"
+    ],
+    "bignumber.js": [
+      "9.3.1"
+    ],
+    "undici-types": [
+      "8.9.0"
+    ],
+    "webidl-conversions": [
+      "3.0.1"
+    ],
+    "json-schema-traverse": [
+      "1.0.0"
+    ],
+    "is-typedarray": [
+      "1.0.0"
+    ],
+    "end-of-stream": [
+      "1.4.5"
+    ],
+    "is-url": [
+      "1.2.4"
+    ],
+    "postgres-date": [
+      "1.0.7"
+    ],
+    "type-is": [
+      "2.1.0",
+      "1.6.18"
+    ],
+    "minimist": [
+      "1.2.8"
+    ],
+    "bare-url": [
+      "2.5.4"
+    ],
+    "glob-slash": [
+      "1.0.0"
+    ],
+    "is-stream": [
+      "2.0.1"
+    ],
+    "xtend": [
+      "4.0.2"
+    ],
+    "split2": [
+      "4.2.0"
+    ],
+    "universalify": [
+      "2.0.1"
+    ],
+    "onetime": [
+      "5.1.2"
+    ],
+    "esutils": [
+      "2.0.3"
+    ],
+    "chalk": [
+      "5.6.2",
+      "4.1.2"
+    ],
+    "bare-stream": [
+      "2.13.4"
+    ],
+    "ansi-regex": [
+      "6.4.0",
+      "5.0.1"
+    ],
+    "esprima": [
+      "4.0.1"
+    ],
+    "isomorphic-fetch": [
+      "3.0.0"
+    ],
+    "jose": [
+      "6.2.12"
+    ],
+    "stream-events": [
+      "1.0.5"
+    ],
+    "has-flag": [
+      "4.0.0"
+    ],
+    "supports-color": [
+      "7.2.0"
+    ],
+    "basic-ftp": [
+      "5.3.1"
+    ],
+    "lodash.isobject": [
+      "2.4.1"
+    ],
+    "vary": [
+      "1.1.2"
+    ],
+    "fs-extra": [
+      "10.1.0"
+    ],
+    "color-convert": [
+      "2.0.1",
+      "3.1.3"
+    ],
+    "path-key": [
+      "3.1.1"
+    ],
+    "readdirp": [
+      "3.6.0"
+    ],
+    "unpipe": [
+      "1.0.0"
+    ],
+    "fecha": [
+      "4.2.3"
+    ],
+    "proc-log": [
+      "7.0.0"
+    ],
+    "brace-expansion": [
+      "1.1.21",
+      "2.1.7"
+    ],
+    "logform": [
+      "2.7.0"
+    ],
+    "foreground-child": [
+      "3.3.1"
+    ],
+    "fill-range": [
+      "7.1.1"
+    ],
+    "winston-transport": [
+      "4.9.0"
+    ],
+    "registry-auth-token": [
+      "5.1.1"
+    ],
+    "railroad-diagrams": [
+      "1.0.0"
+    ],
+    "binary-extensions": [
+      "2.3.0"
+    ],
+    "pg": [
+      "8.23.1"
+    ],
+    "get-caller-file": [
+      "2.0.5"
+    ],
+    "util-deprecate": [
+      "1.0.2"
+    ],
+    "ip-regex": [
+      "2.1.0"
+    ],
+    "google-auth-library": [
+      "11.1.0",
+      "9.15.1",
+      "10.5.0",
+      "10.9.1"
+    ],
+    "unicode-emoji-modifier-base": [
+      "1.0.0"
+    ],
+    "json-schema-typed": [
+      "8.0.2"
+    ],
+    "has-symbols": [
+      "1.1.0"
+    ],
+    "url-template": [
+      "2.0.8"
+    ],
+    "defaults": [
+      "1.0.4"
+    ],
+    "ieee754": [
+      "1.2.1"
+    ],
+    "long": [
+      "5.3.2"
+    ],
+    "raw-body": [
+      "2.5.3",
+      "3.0.2"
+    ],
+    "minizlib": [
+      "3.1.0"
+    ],
+    "eastasianwidth": [
+      "0.2.0"
+    ],
+    "semver": [
+      "6.3.1",
+      "7.8.5"
+    ],
+    "ini": [
+      "1.3.8",
+      "2.0.0"
+    ],
+    "hono": [
+      "4.13.13"
+    ],
+    "http-errors": [
+      "2.0.1"
+    ],
+    "b4a": [
+      "1.9.0"
+    ],
+    "libsodium-wrappers": [
+      "0.7.16"
+    ],
+    "ecdsa-sig-formatter": [
+      "1.0.11"
+    ],
+    "emojilib": [
+      "2.4.0"
+    ],
+    "minimatch": [
+      "9.0.9",
+      "5.1.9",
+      "3.1.5",
+      "6.2.3"
+    ],
+    "crypto-random-string": [
+      "2.0.0"
+    ],
+    "re2": [
+      "1.27.0"
+    ],
+    "highlight.js": [
+      "10.7.3"
+    ],
+    "accepts": [
+      "2.0.0",
+      "1.3.8"
+    ],
+    "widest-line": [
+      "3.1.0"
+    ],
+    "pupa": [
+      "2.1.1"
+    ],
+    "semver-diff": [
+      "3.1.1"
+    ],
+    "clone": [
+      "1.0.4"
+    ],
+    "estraverse": [
+      "5.3.0"
+    ],
+    "safe-stable-stringify": [
+      "2.5.0"
+    ],
+    "ansi-styles": [
+      "4.3.0",
+      "6.2.3"
+    ],
+    "glob-slasher": [
+      "1.0.1"
+    ],
+    "fast-uri": [
+      "3.1.8"
+    ],
+    "cookie-signature": [
+      "1.0.7",
+      "1.2.2"
+    ],
+    "ansi-align": [
+      "3.0.1"
+    ],
+    "forwarded": [
+      "0.2.0"
+    ],
+    "nearley": [
+      "2.20.1"
+    ],
+    "negotiator": [
+      "1.1.0",
+      "0.6.4",
+      "0.6.3"
+    ],
+    "body-parser": [
+      "2.3.0",
+      "1.20.8"
+    ],
+    "gcp-metadata": [
+      "8.1.4",
+      "8.1.2",
+      "6.1.1",
+      "9.0.4"
+    ],
+    "tr46": [
+      "0.0.3"
+    ],
+    "retry-request": [
+      "8.0.4"
+    ],
+    "is-number": [
+      "7.0.0"
+    ],
+    "universal-analytics": [
+      "0.5.4"
+    ],
+    "cli-width": [
+      "4.1.0"
+    ],
+    "fast-fifo": [
+      "1.3.2"
+    ],
+    "express-rate-limit": [
+      "8.7.1"
+    ],
+    "jju": [
+      "1.4.0"
+    ],
+    "utils-merge": [
+      "1.0.1"
+    ],
+    "libsodium": [
+      "0.7.16"
+    ],
+    "side-channel": [
+      "1.1.1"
+    ],
+    "concat-map": [
+      "0.0.1"
+    ],
+    "gtoken": [
+      "8.0.0",
+      "7.1.0"
+    ],
+    "compression": [
+      "1.8.2"
+    ],
+    "protobufjs": [
+      "7.6.6"
+    ],
+    "cors": [
+      "2.8.6"
+    ],
+    "is2": [
+      "2.0.1"
+    ],
+    "exegesis": [
+      "4.3.0"
+    ],
+    "restore-cursor": [
+      "3.1.0"
+    ],
+    "serve-static": [
+      "1.16.3",
+      "2.2.1"
+    ],
+    "thenify-all": [
+      "1.6.0"
+    ],
+    "registry-url": [
+      "5.1.0"
+    ],
+    "lodash.isplainobject": [
+      "4.0.6"
+    ],
+    "node-gyp": [
+      "13.1.0"
+    ],
+    "buffer-equal-constant-time": [
+      "1.0.1"
+    ],
+    "is-yarn-global": [
+      "0.3.0"
+    ],
+    "pg-types": [
+      "2.2.0"
+    ],
+    "any-promise": [
+      "1.3.0"
+    ],
+    "cliui": [
+      "7.0.4",
+      "8.0.1"
+    ],
+    "zip-stream": [
+      "6.0.1"
+    ],
+    "object-assign": [
+      "4.1.1"
+    ],
+    "whatwg-fetch": [
+      "3.6.20"
+    ],
+    "environment": [
+      "1.1.0"
+    ],
+    "get-proto": [
+      "1.0.1"
+    ],
+    "form-data": [
+      "4.0.6"
+    ],
+    "package-json-from-dist": [
+      "1.0.1"
+    ],
+    "yaml": [
+      "2.9.1"
+    ],
+    "delayed-stream": [
+      "1.0.0"
+    ],
+    "cross-spawn": [
+      "7.0.6"
+    ],
+    "ansi-escapes": [
+      "7.3.0"
+    ],
+    "cross-env": [
+      "7.0.3"
+    ],
+    "mime": [
+      "1.6.0",
+      "2.6.0"
+    ],
+    "p-throttle": [
+      "8.1.1"
+    ],
+    "parse5-htmlparser2-tree-adapter": [
+      "6.0.1"
+    ],
+    "yargs": [
+      "17.7.3",
+      "16.2.2"
+    ],
+    "pac-proxy-agent": [
+      "7.2.0"
+    ],
+    "asynckit": [
+      "0.4.0"
+    ],
+    "event-target-shim": [
+      "5.0.1"
+    ],
+    "ipaddr.js": [
+      "1.9.1"
+    ],
+    "socks": [
+      "2.8.10"
+    ],
+    "marked-terminal": [
+      "7.3.0"
+    ],
+    "is-installed-globally": [
+      "0.4.0"
+    ],
+    "glob": [
+      "10.5.0"
+    ],
+    "cookie": [
+      "0.7.2"
+    ],
+    "to-regex-range": [
+      "5.0.1"
+    ],
+    "google-gax": [
+      "5.0.8"
+    ],
+    "node-emoji": [
+      "2.2.0"
+    ],
+    "source-map": [
+      "0.6.1"
+    ],
+    "proto3-json-serializer": [
+      "3.0.4"
+    ],
+    "degenerator": [
+      "5.0.1"
+    ],
+    "escodegen": [
+      "2.1.0"
+    ],
+    "gopd": [
+      "1.2.0"
+    ],
+    "is-unicode-supported": [
+      "0.1.0"
+    ],
+    "teeny-request": [
+      "10.1.4"
+    ],
+    "escape-html": [
+      "1.0.3"
+    ],
+    "statuses": [
+      "1.5.0",
+      "2.0.2"
+    ],
+    "https-proxy-agent": [
+      "7.0.6"
+    ],
+    "morgan": [
+      "1.12.1"
+    ],
+    "string-width": [
+      "5.1.2",
+      "4.2.3"
+    ],
+    "escape-goat": [
+      "2.1.1"
+    ],
+    "is-interactive": [
+      "1.0.0"
+    ],
+    "streamx": [
+      "2.28.1"
+    ],
+    "minipass": [
+      "7.1.3"
+    ],
+    "events": [
+      "3.3.0"
+    ],
+    "lazystream": [
+      "1.0.1"
+    ],
+    "yallist": [
+      "5.0.0"
+    ],
+    "pg-connection-string": [
+      "2.14.1"
+    ],
+    "lodash.snakecase": [
+      "4.1.1"
+    ],
+    "parseurl": [
+      "1.3.3"
+    ],
+    "etag": [
+      "1.8.1"
+    ],
+    "log-symbols": [
+      "4.1.0"
+    ],
+    "camelcase": [
+      "6.3.0"
+    ],
+    "isarray": [
+      "1.0.0",
+      "0.0.1"
+    ],
+    "wrappy": [
+      "1.0.2"
+    ],
+    "connect": [
+      "3.7.0"
+    ],
+    "http-proxy-agent": [
+      "7.0.2"
+    ],
+    "googleapis-common": [
+      "9.1.0"
+    ],
+    "archiver-utils": [
+      "5.0.2"
+    ],
+    "is-npm": [
+      "5.0.0"
+    ],
+    "send": [
+      "1.2.1",
+      "0.19.2"
+    ],
+    "as-array": [
+      "2.0.0"
+    ],
+    "is-extglob": [
+      "2.1.1"
+    ],
+    "data-uri-to-buffer": [
+      "6.0.2",
+      "4.0.1"
+    ],
+    "uuid": [
+      "14.0.2",
+      "9.0.1"
+    ],
+    "finalhandler": [
+      "2.1.1",
+      "1.3.2",
+      "1.1.2"
+    ],
+    "tmp": [
+      "0.2.7"
+    ],
+    "rc": [
+      "1.2.8"
+    ],
+    "fetch-blob": [
+      "3.2.0"
+    ],
+    "boxen": [
+      "5.1.2"
+    ],
+    "cli-cursor": [
+      "3.1.0"
+    ],
+    "parse5": [
+      "5.1.1",
+      "6.0.1"
+    ],
+    "tar": [
+      "7.5.22"
+    ],
+    "cli-spinners": [
+      "2.9.2"
+    ],
+    "portfinder": [
+      "1.0.38"
+    ],
+    "teex": [
+      "1.0.1"
+    ],
+    "deep-is": [
+      "0.1.4"
+    ],
+    "es-set-tostringtag": [
+      "2.1.0"
+    ],
+    "colorette": [
+      "2.0.20"
+    ],
+    "enabled": [
+      "2.0.0"
+    ],
+    "braces": [
+      "3.0.3"
+    ],
+    "compressible": [
+      "2.0.18"
+    ],
+    "which": [
+      "7.0.0",
+      "2.0.2"
+    ],
+    "side-channel-map": [
+      "1.0.1"
+    ],
+    "readdir-glob": [
+      "1.1.3"
+    ],
+    "sql-formatter": [
+      "15.9.0"
+    ],
+    "ajv": [
+      "8.20.0"
+    ],
+    "emoji-regex": [
+      "8.0.0",
+      "9.2.2"
+    ],
+    "open": [
+      "6.4.0"
+    ],
+    "object-inspect": [
+      "1.13.4"
+    ],
+    "lsofi": [
+      "2.0.0"
+    ],
+    "readable-stream": [
+      "3.6.2",
+      "2.3.8",
+      "4.7.0"
+    ],
+    "graceful-fs": [
+      "4.2.10",
+      "4.2.11"
+    ],
+    "winston": [
+      "3.19.0"
+    ],
+    "on-finished": [
+      "2.3.0",
+      "2.4.1"
+    ],
+    "postgres-array": [
+      "2.0.0"
+    ],
+    "normalize-path": [
+      "3.0.0"
+    ],
+    "ws": [
+      "8.22.0"
+    ],
+    "fast-deep-equal": [
+      "3.1.3"
+    ],
+    "global-dirs": [
+      "3.0.1"
+    ],
+    "postgres-bytea": [
+      "1.0.1"
+    ],
+    "shebang-command": [
+      "2.0.0"
+    ],
+    "pac-resolver": [
+      "7.0.1"
+    ],
+    "require-from-string": [
+      "2.0.2"
+    ],
+    "nopt": [
+      "10.0.1"
+    ],
+    "toxic": [
+      "1.0.1"
+    ],
+    "process": [
+      "0.11.10"
+    ],
+    "bare-events": [
+      "2.9.2"
+    ],
+    "debug": [
+      "4.4.3",
+      "2.6.9",
+      "4.3.1"
+    ],
+    "dot-prop": [
+      "5.3.0"
+    ],
+    "glob-parent": [
+      "5.1.2"
+    ],
+    "pgpass": [
+      "1.0.5"
+    ],
+    "media-typer": [
+      "1.1.1",
+      "0.3.0"
+    ],
+    "lodash._objecttypes": [
+      "2.4.1"
+    ],
+    "buffer": [
+      "5.7.1",
+      "6.0.3"
+    ],
+    "mime-db": [
+      "1.52.0",
+      "1.54.0"
+    ],
+    "isexe": [
+      "4.0.0",
+      "2.0.0"
+    ],
+    "promise-breaker": [
+      "6.0.0"
+    ],
+    "es-object-atoms": [
+      "1.1.2"
+    ],
+    "skin-tone": [
+      "2.0.0"
+    ],
+    "is-stream-ended": [
+      "0.1.4"
+    ],
+    "path-scurry": [
+      "1.11.1"
+    ],
+    "arrify": [
+      "2.0.1"
+    ],
+    "router": [
+      "2.2.0"
+    ],
+    "setprototypeof": [
+      "1.2.0"
+    ],
+    "@inquirer/expand": [
+      "4.0.23"
+    ],
+    "@inquirer/password": [
+      "4.0.23"
+    ],
+    "@inquirer/core": [
+      "10.3.2"
+    ],
+    "@inquirer/input": [
+      "4.3.1"
+    ],
+    "@inquirer/ansi": [
+      "1.0.2"
+    ],
+    "@inquirer/confirm": [
+      "5.1.21"
+    ],
+    "@inquirer/checkbox": [
+      "4.3.2"
+    ],
+    "@inquirer/search": [
+      "3.2.2"
+    ],
+    "@inquirer/number": [
+      "3.0.23"
+    ],
+    "@inquirer/type": [
+      "3.0.10"
+    ],
+    "@inquirer/figures": [
+      "1.0.15"
+    ],
+    "@inquirer/rawlist": [
+      "4.1.11"
+    ],
+    "@inquirer/prompts": [
+      "7.10.1"
+    ],
+    "@inquirer/select": [
+      "4.4.2"
+    ],
+    "@inquirer/external-editor": [
+      "1.0.3"
+    ],
+    "@inquirer/editor": [
+      "4.2.23"
+    ],
+    "@colors/colors": [
+      "1.6.1",
+      "1.6.0",
+      "1.5.0"
+    ],
+    "@grpc/grpc-js": [
+      "1.14.5"
+    ],
+    "@grpc/proto-loader": [
+      "0.8.1"
+    ],
+    "google-logging-utils": [
+      "0.0.2",
+      "1.1.3",
+      "2.0.1"
+    ],
+    "@so-ric/colorspace": [
+      "1.1.6"
+    ],
+    "@protobufjs/utf8": [
+      "1.1.2"
+    ],
+    "@protobufjs/path": [
+      "1.1.2"
+    ],
+    "@protobufjs/base64": [
+      "1.1.2"
+    ],
+    "@protobufjs/codegen": [
+      "2.0.5"
+    ],
+    "@protobufjs/fetch": [
+      "1.1.1"
+    ],
+    "@protobufjs/float": [
+      "1.0.2"
+    ],
+    "@protobufjs/aspromise": [
+      "1.1.2"
+    ],
+    "@protobufjs/pool": [
+      "1.1.0"
+    ],
+    "@protobufjs/eventemitter": [
+      "1.1.1"
+    ],
+    "@googleapis/sqladmin": [
+      "38.1.1"
+    ],
+    "@pnpm/npm-conf": [
+      "3.0.3"
+    ],
+    "@pnpm/network.ca-file": [
+      "1.0.2"
+    ],
+    "@pnpm/config.env-replace": [
+      "1.1.0"
+    ],
+    "@sindresorhus/is": [
+      "4.6.0"
+    ],
+    "@modelcontextprotocol/sdk": [
+      "1.32.1"
+    ],
+    "@google-cloud/cloud-sql-connector": [
+      "1.12.0"
+    ],
+    "@google-cloud/promisify": [
+      "5.1.0"
+    ],
+    "@google-cloud/projectify": [
+      "5.2.0"
+    ],
+    "@google-cloud/pubsub": [
+      "5.3.1"
+    ],
+    "@google-cloud/paginator": [
+      "6.1.0"
+    ],
+    "@google-cloud/precise-date": [
+      "5.2.0"
+    ],
+    "@google-cloud/sql": [
+      "0.25.0"
+    ],
+    "@js-sdsl/ordered-map": [
+      "4.4.2"
+    ],
+    "@isaacs/fs-minipass": [
+      "4.0.1"
+    ],
+    "@isaacs/cliui": [
+      "8.0.2"
+    ],
+    "@electric-sql/pglite-tools": [
+      "0.2.21"
+    ],
+    "@apphosting/common": [
+      "0.0.8"
+    ],
+    "@dabh/diagnostics": [
+      "2.0.9"
+    ],
+    "@hono/node-server": [
+      "2.1.3"
+    ],
+    "@apidevtools/json-schema-ref-parser": [
+      "9.1.2"
+    ],
+    "@opentelemetry/core": [
+      "1.30.1"
+    ],
+    "@opentelemetry/semantic-conventions": [
+      "1.39.0",
+      "1.28.0"
+    ],
+    "@opentelemetry/api": [
+      "1.9.1"
+    ],
+    "@jsdevtools/ono": [
+      "7.1.3"
+    ],
+    "@tootallnate/quickjs-emscripten": [
+      "0.23.0"
+    ],
+    "@types/triple-beam": [
+      "1.3.5"
+    ],
+    "@types/node": [
+      "26.6.4"
+    ],
+    "@types/json-schema": [
+      "7.0.15"
+    ],
+    "@pkgjs/parseargs": [
+      "0.11.0"
+    ],
+    "fdir": [
+      "6.5.0"
+    ]
+  },
+  "advisories": {
+    "zod": [
+      {
+        "title": "Zod can exhaust memory while validating oversized constrained collections",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+        "vulnerable_versions": "<4.6.6"
+      }
+    ],
+    "ip-address": [
+      {
+        "title": "ip-address: Address6 matches a zone identifier in quadratic time ahead of its length limit, allowing a single long string to stall the process",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-rxp7-6hxx-x8q5",
+        "vulnerable_versions": "<=10.7.3"
+      }
+    ],
+    "undici": [
+      {
+        "title": "undici vulnerable to Denial of Service via unbounded memory in the EventSource parser",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-4qv8-2p9j-2685",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici vulnerable to Denial of Service via unbounded memory in the EventSource parser",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-4qv8-2p9j-2685",
+        "vulnerable_versions": ">=6.5.0 <6.29.1"
+      },
+      {
+        "title": "undici vulnerable to Subresource Integrity bypass via non-lowercase algorithm tokens",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-f72v-6w45-q472",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici vulnerable to Denial of Service via unhandled error on excessive content-encodings",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-xjj6-f33q-929c",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici vulnerable to Denial of Service via unhandled error on excessive content-encodings",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-xjj6-f33q-929c",
+        "vulnerable_versions": ">=6.23.0 <6.29.1"
+      },
+      {
+        "title": "undici vulnerable to cache poisoning and cross-user disclosure via cross-origin redirects",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-4w7w-5xrc-9h26",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici vulnerable to TLS certificate validation bypass via dropped tls options in Agent",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-2m5v-pch6-74hx",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici vulnerable to TLS certificate validation bypass via dropped tls options in Agent",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-2m5v-pch6-74hx",
+        "vulnerable_versions": ">=4.0.0 <6.29.1"
+      },
+      {
+        "title": "undici vulnerable to Denial of Service via TLS 1.2 certificate-changing renegotiation",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-qrxm-fqhp-jwvm",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici vulnerable to Denial of Service via TLS 1.2 certificate-changing renegotiation",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-qrxm-fqhp-jwvm",
+        "vulnerable_versions": ">=4.2.1 <6.29.1"
+      },
+      {
+        "title": "undici WebSocket client vulnerable to Denial of Service via unbounded automatic PONG buffering",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-9fm3-97px-rjf6",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      },
+      {
+        "title": "undici WebSocket client vulnerable to Denial of Service via unbounded automatic PONG buffering",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-9fm3-97px-rjf6",
+        "vulnerable_versions": ">=5.15.0 <6.29.1"
+      },
+      {
+        "title": "undici vulnerable to Denial of Service via unhandled exception in the decompress interceptor",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-55wc-3pg8-jfw6",
+        "vulnerable_versions": ">=8.0.0 <8.12.2"
+      }
+    ],
+    "qs": [
+      {
+        "title": "qs : qs.stringify with arrayFormat 'comma' throws an uncaught TypeError on array elements carrying a non-callable own toString (DoS)",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-6pq8-jhm2-2vcw",
+        "vulnerable_versions": ">=6.7.0 <=6.16.0"
+      }
+    ],
+    "basic-ftp": [
+      {
+        "title": "basic-ftp: Quadratic-time CPU denial of service in Client.list() Unix directory-listing parser (RE_LINE backtracking)",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-c475-qrg2-pj4r",
+        "vulnerable_versions": "<=6.2.0"
+      },
+      {
+        "title": "basic-ftp: Uncaught TypeError in MLSD directory-listing parser via __proto__ fact name causes DoS in Client.list()",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-5pm8-86m8-9m6r",
+        "vulnerable_versions": "<=6.2.3"
+      },
+      {
+        "title": "basic-ftp: Uncaught exception crashes the Node.js process when a password (or resumed-download path) contains CR/LF",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-r4jh-29pc-gfqr",
+        "vulnerable_versions": "<=6.2.2"
+      }
+    ],
+    "hono": [
+      {
+        "title": "Hono: `mount()` and `app.mount()` can forward a path that bypasses middleware scoped inside the mount prefix",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-4m76-xfj5-7975",
+        "vulnerable_versions": "<4.13.16"
+      },
+      {
+        "title": "Hono: RegExpRouter skips wildcard middleware for some route sets and for paths with an encoded line terminator",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-h7mg-cq63-vhpq",
+        "vulnerable_versions": ">=4.1.4 <=4.13.15"
+      },
+      {
+        "title": "Hono: `csrf()` does not check requests sent by hyperlink auditing (`text/ping`)",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-46wx-v44x-9hh2",
+        "vulnerable_versions": "<4.13.16"
+      },
+      {
+        "title": "Hono: `validator('form')` skips validation for `multipart/form-data` requests with extra parameters",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-4h7h-rv7c-7m2v",
+        "vulnerable_versions": ">=4.5.1 <=4.13.15"
+      },
+      {
+        "title": "Hono: `css` helper does not escape a closing tag split between the template and an interpolated value, allowing HTML injection",
+        "severity": "low",
+        "url": "https://github.com/advisories/GHSA-3gg2-335m-rxc6",
+        "vulnerable_versions": ">=3.12.0 <=4.13.15"
+      }
+    ],
+    "minimatch": [
+      {
+        "title": "minimatch has potential denial of service via globparts amplification",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+        "vulnerable_versions": ">=7.0.0 <11.0.1"
+      },
+      {
+        "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+        "vulnerable_versions": ">=7.4.0 <=11.0.7"
+      }
+    ],
+    "fast-uri": [
+      {
+        "title": "fast-uri vulnerable to URI scheme spoofing via percent-encoded scheme decoding",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-w74x-v6f9-j3xg",
+        "vulnerable_versions": ">=3.0.0 <3.1.9"
+      },
+      {
+        "title": "fast-uri vulnerable to improper path equivalence in relative reference normalization",
+        "severity": "low",
+        "url": "https://github.com/advisories/GHSA-xhq7-xmqj-769h",
+        "vulnerable_versions": ">=3.0.0 <3.1.9"
+      },
+      {
+        "title": "fast-uri vulnerable to host confusion via unchecked WHATWG host canonicalization",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-wjr9-j795-jxcr",
+        "vulnerable_versions": ">=3.1.3 <3.1.9"
+      },
+      {
+        "title": "fast-uri vulnerable to scheme injection via an unescaped first-segment colon in suffix references",
+        "severity": "low",
+        "url": "https://github.com/advisories/GHSA-333x-w4r6-6crp",
+        "vulnerable_versions": ">=3.0.0 <3.1.9"
+      }
+    ],
+    "body-parser": [
+      {
+        "title": "body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-27r3-jxmh-p828",
+        "vulnerable_versions": "<1.20.9"
+      },
+      {
+        "title": "body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-27r3-jxmh-p828",
+        "vulnerable_versions": ">=2.0.0 <2.4.0"
+      }
+    ],
+    "cross-spawn": [
+      {
+        "title": "cross-spawn: Command injection on Windows when spawning batch files",
+        "severity": "critical",
+        "url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+        "vulnerable_versions": ">=7.0.0 <7.1.0"
+      },
+      {
+        "title": "cross-spawn: Argument injection on Windows via backslashes before a double quote",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
+        "vulnerable_versions": ">=7.0.4 <7.1.0"
+      },
+      {
+        "title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
+        "vulnerable_versions": ">=7.0.0 <7.1.1"
+      }
+    ],
+    "glob": [
+      {
+        "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+        "vulnerable_versions": ">=9.0.0 <13.0.7"
+      },
+      {
+        "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+        "vulnerable_versions": "<=14.0.5"
+      }
+    ],
+    "uuid": [
+      {
+        "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+        "vulnerable_versions": "<11.1.1"
+      }
+    ],
+    "tar": [
+      {
+        "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-25mm-r35j-6hgm",
+        "vulnerable_versions": ">=7.5.22 <8.0.0"
+      },
+      {
+        "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x",
+        "vulnerable_versions": ">=7.5.0 <8.0.0"
+      },
+      {
+        "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-p96f-8xj2-g85p",
+        "vulnerable_versions": ">=7.0.0 <8.0.0"
+      },
+      {
+        "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite \u2192 npm postinstall RCE on Windows)",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73",
+        "vulnerable_versions": ">=7.5.5 <8.0.0"
+      },
+      {
+        "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-6wwr-g865-f46r",
+        "vulnerable_versions": ">=7.5.22 <8.0.0"
+      },
+      {
+        "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6",
+        "vulnerable_versions": ">=7.5.5 <8.0.0"
+      },
+      {
+        "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-3wwj-8j6r-q339",
+        "vulnerable_versions": ">=7.5.5 <8.0.0"
+      },
+      {
+        "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-98v3-7xjr-fg83",
+        "vulnerable_versions": ">=7.5.22 <8.0.0"
+      },
+      {
+        "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-7c32-79xj-j3jp",
+        "vulnerable_versions": "<8.0.2"
+      },
+      {
+        "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-72fp-85cc-g945",
+        "vulnerable_versions": ">=7.5.22 <8.0.0"
+      },
+      {
+        "title": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-ph3c-p786-j4rp",
+        "vulnerable_versions": ">=7.0.0 <7.5.24"
+      },
+      {
+        "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth \u2014 uncatchable OOM process kill",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-xm6h-2993-3ch9",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-9hmx-4f52-v64x",
+        "vulnerable_versions": "<8.0.0"
+      },
+      {
+        "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-9239-v992-p74f",
+        "vulnerable_versions": "<8.0.0"
+      }
+    ],
+    "ws": [
+      {
+        "title": "ws: Memory exhaustion DoS via unbounded automatic pong responses",
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr",
+        "vulnerable_versions": ">=8.0.0 <8.23.0"
+      }
+    ],
+    "@hono/node-server": [
+      {
+        "title": "@hono/node-server: Backslash in the request path is parsed as a path separator, bypassing path-based access control at a reverse proxy",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-jpvv-r467-5p4w",
+        "vulnerable_versions": ">=2.0.0 <2.1.6"
+      },
+      {
+        "title": "@hono/node-server: Unhandled `ECONNRESET` on the socket during an asynchronous WebSocket upgrade crashes the process",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-qv5m-9pm6-hqp3",
+        "vulnerable_versions": ">=2.0.0 <2.1.6"
+      }
+    ],
+    "@opentelemetry/core": [
+      {
+        "title": "OpenTelemetry Core: Unbounded memory allocation in W3C Baggage propagation",
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-8988-4f7v-96qf",
+        "vulnerable_versions": "<2.8.0"
+      }
+    ]
+  }
+}

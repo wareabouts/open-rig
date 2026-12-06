@@ -2,7 +2,7 @@ import sys,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import cv2,numpy as np
-from analyze_positioning import timestamp,mean_rotation
+from research.analyze_positioning import timestamp,mean_rotation
 rows=[json.loads(l) for l in open(sys.argv[1])]
 for r in rows:
  if r['event']!='axis_probe_result':continue

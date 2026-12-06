@@ -4,14 +4,16 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include "OledFrameWriter.h"
+#include "RigDisplay.h"
+#include "RigMenu.h"
 
 // The I2C owner never runs on the control loop. Even a driver that ignores its
 // timeout cannot block network commands, the physical button or fault logging.
 class BaseSensorIo {
 public:
  struct Wheel {int raw=-1,magnet=-1;uint32_t at=0,sequence=0,errors=0;bool ok=false;uint32_t errorAt=0;uint8_t errorKind=0;};
- struct State {Wheel wheel[2];bool oledOK=false;uint32_t oledErrors=0,oledFrames=0;uint8_t oledError=0;uint8_t phase=0;uint32_t phaseAt=0;};
- struct Screen {bool armed=false,holding=false,calibrated=false;char address[40]={};};
+ struct State {Wheel wheel[2];bool oledOK=false;uint32_t oledErrors=0,oledFrames=0,oledMaxMs=0,oledKHz=0;uint8_t oledError=0;uint8_t phase=0;uint32_t phaseAt=0;};
+ using Screen=RigScreen;
 private:
  TwoWire buses[2]={TwoWire(0),TwoWire(1)};
  Adafruit_SSD1306 oled{128,64,&buses[1],-1,50000,50000};
@@ -28,7 +30,9 @@ private:
   if(b.endTransmission(false)||b.requestFrom(uint8_t(0x36),size_t(3),true)!=3)return false;
   for(int j=0;j<3;j++)v[j]=b.read();return true;
  }
+ uint32_t lastPoll=0;
  void poll(){
+  lastPoll=millis();
   for(unsigned i=0;i<2;i++){
    phase(i+1);
 #ifdef BASE_FAULT_TEST
@@ -45,13 +49,35 @@ private:
   phase(0);
  }
  void draw(const Screen& s){
-  if(!ready||s.holding)return;phase(3);
-  oled.clearDisplay();oled.setTextColor(SSD1306_WHITE);oled.setTextWrap(false);oled.setTextSize(2);oled.setCursor(5,4);oled.print(s.armed?"READY":"STOPPED");oled.setTextSize(1);oled.setCursor(5,28);
-  oled.print(s.armed?"Press button: STOP":"Connect / release");oled.setCursor(5,41);oled.print(s.address[0]?s.address:"Set Wi-Fi in app");oled.setCursor(5,53);oled.print(s.calibrated?"Base remote ready":"Check wheel dirs");
-  bool ok=writer.send(buses[1],address,oled.getBuffer());
-  portENTER_CRITICAL(&lock);state.oledOK=ok;state.oledErrors=writer.errors;state.oledFrames=writer.frames;state.oledError=writer.lastError;portEXIT_CRITICAL(&lock);phase(0);
+  if(!ready)return;phase(3);
+  static uint8_t contrast=207;
+  if(contrast!=s.contrast){oled.ssd1306_command(SSD1306_SETCONTRAST);oled.ssd1306_command(s.contrast);contrast=s.contrast;}
+  uint32_t began=millis();
+  renderRigScreen(oled,s);
+  bool ok=writer.send(buses[1],address,oled.getBuffer(),[&](){
+   if(millis()-lastPoll<(s.teaching||s.holding?8u:24u))return true;
+   if(!buses[1].setClock(50000))return false;
+   poll();phase(3);
+   return buses[1].setClock(writer.hz());
+  });
+  uint32_t duration=millis()-began;
+  portENTER_CRITICAL(&lock);state.oledMaxMs=max(duration,state.oledMaxMs);state.oledKHz=writer.hz()/1000;state.oledOK=ok;state.oledErrors=writer.errors;state.oledFrames=writer.frames;state.oledError=writer.lastError;portEXIT_CRITICAL(&lock);phase(0);
  }
- void run(){uint32_t screenAt=0;for(;;){poll();Screen s;portENTER_CRITICAL(&lock);s=requested;portEXIT_CRITICAL(&lock);if(millis()-screenAt>=1000&&!s.holding){screenAt=millis();draw(s);}vTaskDelay(pdMS_TO_TICKS(40));}}
+ void run(){
+  uint32_t screenAt=0;
+  Screen shown;
+  for(;;){
+   if(millis()-lastPoll>=40)poll();
+   Screen s;portENTER_CRITICAL(&lock);s=requested;portEXIT_CRITICAL(&lock);
+   uint32_t elapsed=millis()-screenAt;
+   bool navigation=s.menu!=shown.menu||s.menuItem!=shown.menuItem||
+                   s.debugPage!=shown.debugPage||s.probe!=shown.probe||s.teaching!=shown.teaching||s.detail!=shown.detail;
+   if(elapsed>=250||(!writer.lastError&&(navigation||elapsed>=50))){
+    screenAt=millis();draw(s);shown=s;
+   }
+   vTaskDelay(pdMS_TO_TICKS(10));
+  }
+ }
  static void entry(void* self){static_cast<BaseSensorIo*>(self)->run();}
 public:
  bool begin(){
@@ -61,7 +87,8 @@ public:
   return xTaskCreatePinnedToCore(entry,"base-i2c",6144,this,1,&task,0)==pdPASS;
  }
  State snapshot(){portENTER_CRITICAL(&lock);State result=state;portEXIT_CRITICAL(&lock);return result;}
- void screen(bool armed,bool holding,bool calibrated,const char* ip){Screen s;s.armed=armed;s.holding=holding;s.calibrated=calibrated;snprintf(s.address,sizeof(s.address),"%s",ip);portENTER_CRITICAL(&lock);requested=s;portEXIT_CRITICAL(&lock);}
+ void screen(const Screen& s){portENTER_CRITICAL(&lock);requested=s;portEXIT_CRITICAL(&lock);}
+ void screen(bool armed,bool holding,bool calibrated,const char* ip,int batteryPercent=-1){Screen s;s.batteryPercent=batteryPercent;s.armed=armed;s.holding=holding;s.calibrated=calibrated;snprintf(s.address,sizeof(s.address),"%s",ip);portENTER_CRITICAL(&lock);requested=s;portEXIT_CRITICAL(&lock);}
 #ifdef BASE_FAULT_TEST
  void inject(unsigned failures,uint32_t stall){failReads=failures;stallMs=stall;}
 #endif

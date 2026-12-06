@@ -14,7 +14,7 @@ Sources: [native panorama sender](tools/panorama-speed-disassembly.txt), address
 
 ## Evidence and scope
 
-All Java paths below are under `vendor/decompiled/sources/`. Native addresses refer to ARM64 `vendor/native/lib/arm64-v8a/libblink.so` in the exact APK identified in [APK-RESEARCH.md](APK-RESEARCH.md). Hohem distributes this APK through its [official app support page](https://hohemtech.zendesk.com/hc/en-001/articles/37222820898461-Hohem-apps) and [download](https://storage.gimbalengine.com/app/joy/hohemjoy_2.00.01.apk).
+All Java paths below are under `vendor/decompiled/sources/`. Native addresses refer to ARM64 `vendor/native/lib/arm64-v8a/libblink.so` in the exact APK identified in [APK-RESEARCH.md](docs/history/APK-RESEARCH.md). Hohem distributes this APK through its [official app support page](https://hohemtech.zendesk.com/hc/en-001/articles/37222820898461-Hohem-apps) and [download](https://storage.gimbalengine.com/app/joy/hohemjoy_2.00.01.apk).
 
 - **Traced** means the local vendor implementation directly establishes the encoding or call path.
 - **Captured** means the project has observed the command on this X3 SE. Captures do not prove every input or firmware mode works.
@@ -81,7 +81,7 @@ Java panorama uses `trunc(degrees / 360 * 32767)`. Speed is clamped to 0–8,388
 
 The Android panorama sequence -60,+30,+30,+30,+30 matches recorded X3 SE packets, strongly supporting relative increments. No absolute/relative flag was found. `SpecValueAngleControl.java:8–28` has roll fields, and the native function signature accepts roll arguments, but 0x6C does not serialize them. Do not expose roll position using this layout.
 
-Physical speed units, acceleration profile, and interruption behavior remain unknown. Sources and capture comparisons are detailed in [APK-RESEARCH.md](APK-RESEARCH.md).
+Physical speed units, acceleration profile, and interruption behavior remain unknown. Sources and capture comparisons are detailed in [APK-RESEARCH.md](docs/history/APK-RESEARCH.md).
 
 ### 0x91 timelapse
 
@@ -132,7 +132,7 @@ Mode and speed settings are separate from per-frame velocity. Several packet bui
 | Joystick speed/reverse | p110/p111/p112/p113; names LR/UD reverse and speed | Separate saved settings; no proof they affect0x67 |
 | Sensor sensitivity/speed/enable | p170–180; many native setters | Sensor-control subsystem, not proof of acceleration control |
 
-Sources: `com/example/bean/LinkPid.java`; [mode builders](tools/mode-config-disassembly.txt); [follow builders](tools/follow-config-disassembly.txt); [limit builder](tools/limit-config-disassembly.txt); [APK-RESEARCH.md](APK-RESEARCH.md) for inception decoding.
+Sources: `com/example/bean/LinkPid.java`; [mode builders](tools/mode-config-disassembly.txt); [follow builders](tools/follow-config-disassembly.txt); [limit builder](tools/limit-config-disassembly.txt); [APK-RESEARCH.md](docs/history/APK-RESEARCH.md) for inception decoding.
 
 The SDK additionally exports setting left/right angle limits, enabling them, and moving to either limit at0x125e2c,0x125eb0,0x125f34,0x125fd8,0x12605c. These are untraced candidates, and their presence does not establish that this model has user-configurable limits. No mechanical pan/tilt/roll range was derived here. Do not drive the hardware to a hard stop to discover it.
 
@@ -246,4 +246,4 @@ Their scale and saturation threshold remain unknown. A high or flat raw value ca
 
 ## Subsequent live verification
 
-See [INVESTIGATION-2026-10-26.md](INVESTIGATION-2026-10-26.md) for the later hardware tests.6E moved both ways but shared the All Lock plateau;68+50 produced no clear motion;6Cnominal±1degree probes had asymmetric settling.7Cmode0 and restoration2 were verified with complete57settings comparison. Pan Follow sustained six-second pan motion, while All Lock plateaued. A sin²host velocity envelope was tested. Earlier candidate labels in this static-analysis document describe the evidence available at the time; the investigation and PROTOCOL.md give the consolidated live status.
+See [INVESTIGATION-2026-10-26.md](docs/history/INVESTIGATION-2026-10-26.md) for the later hardware tests.6E moved both ways but shared the All Lock plateau;68+50 produced no clear motion;6Cnominal±1degree probes had asymmetric settling.7Cmode0 and restoration2 were verified with complete57settings comparison. Pan Follow sustained six-second pan motion, while All Lock plateaued. A sin²host velocity envelope was tested. Earlier candidate labels in this static-analysis document describe the evidence available at the time; the investigation and PROTOCOL.md give the consolidated live status.

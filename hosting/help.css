@@ -1,0 +1,17 @@
+.help-page{display:none}
+body[data-workspace="help"] .help-page{display:block;box-sizing:border-box;overflow:auto;flex:1;min-height:0;width:100%;padding:clamp(16px,4vw,40px) max(18px,calc((100% - 760px)/2)) 48px}
+body[data-workspace="help"] #planner,body[data-workspace="help"] #notice{display:none}
+body[data-workspace="help"] #help-tab{background:var(--surface);color:var(--accent);border-color:var(--accent)}
+.help-page h1,.welcome-tour h2{margin:0 0 .3em;font-size:clamp(22px,4vw,30px)}
+.help-page h2{margin:1.35em 0 .55em;font-size:18px}
+.help-page p,.help-page li,.welcome-tour p{line-height:1.55;font-size:15px}
+.help-page details{border-bottom:1px solid var(--border);padding:3px 0}
+.help-page summary{cursor:pointer;padding:12px 4px;font-weight:600;font-size:15px}
+.help-page li+li{margin-top:.5em}
+.help-page .help-tip{border-left:3px solid var(--accent);padding:5px 12px;margin:8px 0 15px}
+.welcome-tour{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:auto;padding:24px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);margin:auto}
+.welcome-tour::backdrop{background:rgb(0 0 0 / 65%)}
+.welcome-tour small{color:var(--text-muted)}
+.welcome-tour progress{display:block;width:100%;height:5px;margin:10px 0 24px;accent-color:var(--accent)}
+.welcome-actions{display:flex;align-items:center;gap:8px;margin-top:20px}
+.welcome-actions button:first-child{margin-right:auto}

@@ -114,3 +114,52 @@ body[data-workspace=cameraman] .route{grid-template-rows:20px auto minmax(120px,
 .manual[data-live=true] .dpad button{min-height:32px}
 
 #base-smoothing{margin-top:9px;border-top:1px solid var(--border);padding-top:7px}#base-smoothing label{display:flex;justify-content:space-between;margin-top:5px}#base-smoothing p{font-size:9px;line-height:1.35;margin:5px 0}#base-smoothing[hidden]{display:none}
+
+body[data-workspace] .manual[data-live=true]{width:min(290px,calc(100% - 28px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box}
+#rc-input-panel{display:grid;gap:6px}#rc-input-panel[hidden]{display:none}#rc-input-panel select{width:100%;font-size:12px}#rc-input-panel label{display:flex;justify-content:space-between}
+#rc-input-panel p,#base-battery-readout{font-size:11px;line-height:1.35;margin:3px 0;overflow-wrap:anywhere}
+#rc-input-panel .row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}#rc-input-panel button{font-size:11px;min-height:28px;padding:4px 6px}
+#rc-input-panel details,#base-smoothing{font-size:11px}#rc-input-panel summary,#base-smoothing summary{cursor:pointer;padding:4px 0}
+.live-gimbal-controls{border-top:1px solid var(--border);padding-top:6px}
+
+.manual[data-live=true][data-control-source=preview] .dpad,.manual[data-live=true][data-control-source=controller] .dpad{display:none}
+
+#base-battery-readout[data-state=missing]{border:1px solid #ba8e43;border-left:3px solid #e6b65b;background:#302719;color:#f4d79d;border-radius:6px;padding:9px;margin:7px 0;font-size:12px;line-height:1.45}
+
+/* Shared device controls and concise, expandable recovery feedback. */
+.close-icon{margin-left:auto!important;border:0!important;background:transparent!important;box-shadow:none!important;padding:5px!important;min-width:28px;min-height:28px;color:var(--text-muted)}
+.close-icon:hover{color:var(--text)!important;background:var(--surface-3)!important}
+.connection-popover{max-height:calc(100vh - 100px);overflow:auto}.device-popover{width:min(390px,calc(100vw - 16px))}.device-popover .tools{display:flex;align-items:center;gap:8px}.device-popover p{font-size:12px;line-height:1.45}.device-popover section{padding:0}
+#connection-status button{display:inline-flex;align-items:center;gap:6px}#connection-status [data-state=warning]{color:var(--warn);border-color:var(--warn)}
+.battery-chip{display:inline-flex;align-items:center;padding-right:4px;font-variant-numeric:tabular-nums}.battery-icon{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:22px;box-sizing:border-box;border:1.5px solid #d9e3ec;border-radius:6px;padding:0 4px;position:relative;background:linear-gradient(to right,#d9e3ec var(--battery-level),transparent var(--battery-level));color:#fff;font-size:12px;font-weight:750;line-height:1}.battery-icon:after{content:'';position:absolute;right:-4px;top:6px;width:2px;height:7px;border-radius:0 2px 2px 0;background:#d9e3ec}.battery-icon[data-known=false]{background:transparent;color:#d9e3ec}
+
+#activity-feed{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(650px,calc(100vw - 24px));max-height:38vh;overflow:auto;z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 20px #0005;font-size:12px}#activity-feed>summary{padding:9px 12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#activity-feed ol{list-style:none;margin:0;padding:0 12px 10px}#activity-feed li{display:flex;gap:9px;align-items:start;padding:9px 0;border-top:1px solid var(--border)}#activity-feed li details{flex:1}#activity-feed time{font-size:10px;color:var(--text-muted)}#activity-feed p{line-height:1.5}#activity-feed button{font-size:11px}#activity-feed [data-level=warning],#activity-feed[data-level=warning]>summary{color:var(--warn)}#activity-feed [data-level=critical],#activity-feed[data-level=critical]>summary{color:var(--danger,#f47174)}
+#drive-message{display:none}#base-battery-readout[data-state=available],#base-battery-readout[data-state=unknown]{display:none}#base-battery-readout[data-state=missing]{padding:4px 6px;font-size:11px;margin:2px 0;border-width:0 0 0 2px;border-radius:0;background:transparent}
+body[data-workspace=remote] .manual{width:min(290px,calc(100% - 28px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box}
+body[data-workspace=remote] #aim-controls,body[data-workspace=remote] .manual-group:has(#aim-pad){display:none}body[data-workspace=remote] .manual-group:has(#base-speed){grid-column:1/-1}
+#rc-input-panel{grid-column:1/-1}#rc-input-panel .live-gimbal-controls{display:grid;gap:6px}.gimbal-speed-controls label{display:flex;justify-content:space-between}.gimbal-speed-controls input{width:100%}.manual .dpad{margin:8px auto;max-width:145px}.manual .dpad button{min-height:32px}
+body[data-workspace=remote] .manual .manual-actions{display:flex;flex-wrap:wrap}body[data-workspace=remote] .manual .live-gimbal-controls{grid-column:1/-1}.live-gimbal-controls .row{display:flex;flex-wrap:wrap;gap:4px}.live-gimbal-controls button{font-size:11px;padding:4px 6px}.manual{overflow-x:hidden!important}.badge{color:var(--text-muted);background:var(--surface-3)}
+.live-warning{color:var(--text-muted)}#activity-feed [data-level=critical],#activity-feed[data-level=critical]>summary{color:var(--bad)}
+
+.battery-contrast{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#17212b;clip-path:inset(0 calc(100% - var(--battery-level)) 0 0)}
+#teach-status{color:#d9e3ec;flex-shrink:0;padding:8px 12px;border:1px solid #7193ae;border-radius:6px;background:#182a37;margin:6px 0}#teach-status button{margin-left:12px}
+
+#esp-status .battery-icon{min-width:34px;height:16px;border-width:1px;border-radius:4px;font-size:10px;padding:0 2px}
+#esp-status .battery-icon:after{top:4px;height:6px;right:-3px}
+#base-battery-readout[data-state=missing]{white-space:normal;line-height:1.45}
+
+#drawer input[type=number]{width:10ch;max-width:100%;font-variant-numeric:tabular-nums}
+#rig-settings .rig-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px 16px}
+#rig-settings .rig-fields label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+#rig-settings input,#rig-settings output{flex-shrink:0;text-align:right}
+#rig-settings select{width:auto}
+#rig-settings summary,#old-notes summary{padding:8px 0;cursor:pointer}
+#notes-list,#old-notes{overflow-wrap:anywhere}
+
+.wifi-form{margin:10px 0;padding:10px;border:1px solid var(--border-strong);border-radius:8px}
+.wifi-form summary{cursor:pointer;color:var(--accent);font-weight:600}
+.wifi-form form,.wifi-form label,#usb-panel .wifi-form label{display:grid;gap:6px}
+.wifi-form input,#usb-panel .wifi-form input{width:100%;height:auto;padding:8px}
+.wifi-form [data-result]{color:var(--bad)}
+
+#notice:not(.error){display:none}

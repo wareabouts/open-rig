@@ -32,7 +32,8 @@ function updatePorts(ports) {
 function dot(id, on, pending = false) { el(id).className = 'dot' + (on ? ' on' : pending ? ' busy' : ''); }
 function render() {
   const s = snapshot || {usb:'disconnected', board:{}, events:[], ports:[]};
-  const b = s.board;
+  const b = {...s.board};
+  if(b.firmware==='base-remote-v1'){b.status_fresh=b.gimbal_status_fresh;b.moving=b.gimbal_moving;b.stopping=b.gimbal_stopping;b.error=b.gimbal_error;}
   const usb = bridgeReachable && s.usb === 'connected';
   const usbBusy = s.usb === 'connecting';
   const live = usb && s.board_age !== null && s.board_age < 1.5;
@@ -214,3 +215,5 @@ setInterval(async()=>{
   catch(error) { requestError=error.message; }
   poll();
 })();
+
+import('./preferences.mjs').then(({applyPreferences})=>applyPreferences());

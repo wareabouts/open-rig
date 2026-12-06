@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime
 import numpy as np,cv2
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from analyze_positioning import mean_rotation,timestamp
+from research.analyze_positioning import mean_rotation,timestamp
 rows=[json.loads(l) for l in Path(sys.argv[1]).read_text().splitlines()]
 frames=[r for r in rows if r['event']=='vision_track' and r.get('valid')]
 ends=[r for r in rows if r['event']=='position_result' and r.get('final_angle') is not None and not r.get('timeline_points')]

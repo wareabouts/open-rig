@@ -13,6 +13,12 @@ class BaseRemoteTests(unittest.TestCase):
   self.b.board=dict(firmware='base-remote-v1',armed=True,arm_id=10,hold_id=0,status_fresh=True,calibrated=False)
  def start(self,mode='left',gesture='g'):
   self.b.base_remote.action(dict(kind='start',mode=mode,gesture=gesture,arm_id=10))
+ def test_teaching_rejects_drive_but_stop_cancels(self):
+  self.b.board.update(teach_active=True,calibrated=True)
+  with self.assertRaisesRegex(ValueError,'On-rig teaching'):self.start('drive')
+  self.b.port.write.assert_not_called()
+  self.b.base_remote.action(dict(kind='stop'))
+  self.assertEqual(self.b.port.write.call_args.args[0],b'STOP\n')
  def test_requires_calibration_for_drive_but_allows_single_wheel_test(self):
   with self.assertRaises(ValueError):self.start('drive')
   self.start();self.assertIn(b'BSTART 10 1 2\n',[c.args[0] for c in self.b.port.write.call_args_list])
@@ -89,9 +95,16 @@ int main(){DriveLease d;
    subprocess.run([str(p/'test')],check=True)
  def test_serial_noise_cannot_interrupt_wifi_or_become_command_suffix(self):
   header=pathlib.Path('firmware/base_remote/SerialCommandBuffer.h').resolve()
-  self.compile_run(f'#include "{header}"\n#include <cassert>\n#include <cstring>\n'+r'''
+  self.compile_run(f'#include "{header}"\n#include <cassert>\n#include <cstring>\n#include <initializer_list>\n'+r'''
 int main(){
  SerialCommandBuffer p;
+ assert(p.feed('\n',false)==SerialCommandBuffer::None);
+ assert(p.feed('\r',false)==SerialCommandBuffer::None);
+ assert(p.feed('\n',false)==SerialCommandBuffer::None);
+ for(const char* bad: {"","x","{}","123","SITE!","HEARTBEAT?"})assert(!p.claimsUsb(bad));
+ for(const char* ok: {"SITE","HEARTBEAT"})assert(p.claimsUsb(ok));
+ assert(p.allowDuringCloud("STOP")&&p.allowDuringCloud("HELLO"));
+ assert(!p.allowDuringCloud("BLOG")&&!p.allowDuringCloud("B 1 2 3 4 5")&&!p.allowDuringCloud("garbage"));
  for(int i=0;i<10000;i++)assert(p.feed(char(i%256),true)==SerialCommandBuffer::None);
  for(char c: "HEARTBEAT")if(c)assert(p.feed(c,false)==SerialCommandBuffer::None);
  assert(p.feed('\n',false)==SerialCommandBuffer::Complete);assert(!strcmp(p.text,"HEARTBEAT"));
@@ -115,20 +128,39 @@ int main(){PendingNetworkWrite w;std::string received;
  w.clear();assert(w.queue("x",1,0));assert(!w.flush([](const char*,size_t){errno=EPIPE;return -1;},1));
 }
 ''')
+ def test_wifi_writer_recovers_short_backpressure_but_bounds_dead_peer(self):
+  header=pathlib.Path('firmware/base_remote/PendingNetworkWrite.h').resolve()
+  self.compile_run(f'#include "{header}"\n#include <cassert>\n#include <string>\n'+r'''
+int main(){PendingNetworkWrite w(2500);std::string received;
+ assert(w.queue("abcdef",6,0));
+ assert(w.flush([&](const char* p,size_t){received.append(p,2);return 2;},1));
+ for(unsigned t: {100u,801u,1400u})
+  assert(w.flush([](const char*,size_t){errno=EAGAIN;return -1;},t));
+ assert(w.flush([&](const char* p,size_t n){received.append(p,n);return int(n);},1401));
+ assert(received=="abcdef"&&!w.pending());
+ assert(w.queue("blocked",7,2000));
+ assert(!w.flush([](const char*,size_t){errno=EAGAIN;return -1;},4501));
+ assert(w.lastError==ETIMEDOUT);
+}
+''')
  def test_stop_publishes_disabled_state_before_flash_write(self):
   s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text()
-  fn=s[s.index('void stop(const char* why)'):s.index('\nvoid sample()')]
+  start=s.index('void stop(const char* why)')
+  fn=s[start:s.index('\n}',start)+2]
   code=r'''
 #include <cstdint>
 #include <string>
 #include <cassert>
 using String=std::string;
+struct Teach {bool cancelled=false;void cancel(const char*){cancelled=true;}} teach;
+namespace CloudRemote {struct Input {bool pending=true;void invalidateHeadEnd(){pending=false;}} input;}
+namespace GimbalRemote {bool stopped=false;void emergencyStop(){stopped=true;}}
 struct Drive {bool armed=true,holding=true;uint32_t nonce=17,id=23;void stop(){armed=holding=false;nonce=0;id=0;}} drive;
 bool releasePending=false;bool off=false,published=false;uint32_t stopCount=0,enableTicket=0,lastStopAt=0;String lastStop,problem;
 void outputsOff(){off=true;}uint32_t millis(){return 100;}uint32_t esp_random(){return 123;}
-void report(){assert(off&&!drive.armed&&!drive.holding&&problem=="test");published=true;}
+void report(){assert(off&&teach.cancelled&&!drive.armed&&!drive.holding&&problem=="test");published=true;}
 struct Recorder {void event(const char*,const char*,uint32_t,uint32_t session,uint32_t hold){assert(off&&published);assert(session==17&&hold==23);}} recorder;
-'''+fn+'\nint main(){stop("test");assert(stopCount==1&&published);}\n'
+'''+fn+'\nint main(){stop("test");assert(stopCount==1&&published&&GimbalRemote::stopped&&!CloudRemote::input.pending);}\n'
   self.compile_run(code)
  def test_actual_timer_stops_without_main_loop(self):
   s=pathlib.Path('firmware/base_remote/base_remote.ino').read_text();fn=s[s.index('void ARDUINO_ISR_ATTR timerTick'):s.index('\nvoid outputsOff')]

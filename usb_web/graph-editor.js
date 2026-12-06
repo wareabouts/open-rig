@@ -25,7 +25,7 @@ export function mountGraph(root,{getDoc,getSelected,select,commit,scrub,receipt,
  svg.oncontextmenu=e=>{e.preventDefault();const key=e.target.closest('[data-key]');if(key)select(key.dataset.key);openMenu(e.clientX,e.clientY);};
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-local-id=curve-menu],[data-local-id=curve-type]'))$('curve-menu').hidden=true;});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('curve-menu').hidden){$('curve-menu').hidden=true;e.stopImmediatePropagation();}},true);
- const channelColor=k=>({x:'#f09090',y:'#83d5a0',heading:'#e5c36f',pan:'#7bb9ee',tilt:'#d296ed',roll:'#ecac72',tx:'#f09090',ty:'#83d5a0',tz:'#7bb9ee'}[k]);
+ const channelColor=k=>({x:'#7bb9ee',y:'#83d5a0',heading:'#a7b5cf',pan:'#7bb9ee',tilt:'#d296ed',roll:'#a6d5e6',tx:'#7bb9ee',ty:'#83d5a0',tz:'#7bb9ee'}[k]);
  const factor=doc=>['x','y','tx','ty','tz'].includes(channel)?distanceFactor(doc.units):1;
  const limit=v=>Math.max(-(['x','y','tx','ty','tz'].includes(channel)?1000:channel==='tilt'?90:channel==='heading'?36000:180),Math.min(['x','y','tx','ty','tz'].includes(channel)?1000:channel==='tilt'?90:channel==='heading'?36000:180,v));
  function element(tag,attrs,text){const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;svg.append(el);return el;}

@@ -2,7 +2,7 @@ import json,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import cv2,numpy as np
-from analyze_positioning import timestamp,mean_rotation
+from research.analyze_positioning import timestamp,mean_rotation
 cv2.setNumThreads(1)
 rows=[json.loads(l) for l in open('runs/20261026T213955.623389Z-status.jsonl')]
 s=next(r for r in rows if r['event']=='position_start' and r['id']=='ZjVr_zXMk0U2GdtyVu3mVZPL_KKOQccW');e=next(r for r in rows if r['event']=='position_result' and r['id']==s['id']);a,b=timestamp(s),timestamp(e)

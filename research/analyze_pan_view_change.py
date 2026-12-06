@@ -3,7 +3,7 @@ import sys,json,math,os
 from pathlib import Path
 import numpy as np,cv2
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from analyze_positioning import mean_rotation,timestamp
+from research.analyze_positioning import mean_rotation,timestamp
 os.environ.setdefault('MPLCONFIGDIR','/tmp/open-gimbal-mpl')
 import matplotlib
 matplotlib.use('Agg')

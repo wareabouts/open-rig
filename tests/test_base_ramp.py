@@ -8,13 +8,14 @@ class RampTests(unittest.TestCase):
   root=pathlib.Path('firmware/base_remote').resolve()
   source=(root/'base_remote.ino').read_text()
   release=source[source.index(' if(sscanf(s.c_str(),"BRELEASE'):source.index(' if(sscanf(s.c_str(),"BEND')]
-  tick=source[source.index(' if(millis()-ramped>=5)'):source.index(' // Avoid a synchronous flash')]
+  tick=source[source.index(' if(!teach.owns()&&millis()-ramped>=5)'):source.index(' // Avoid a synchronous flash')]
   code=f'#include "{root}/DriveRamp.h"\n#include "{root}/DriveLease.h"\n'+r'''
 #include <cassert>
 #include <cstdio>
 #include <string>
 #define portENTER_CRITICAL(x)
 #define portEXIT_CRITICAL(x)
+struct { bool owns(){return false;} }teach;
 DriveRamp ramp;DriveLease drive;uint32_t now=0,ticks=0,deadline=0,ramped=0,idleAt=0;int mux=0,rates[2]={0,0};bool running=false,releasePending=false;
 uint32_t millis(){return now;}void report(){}
 void outputsOff(){running=false;rates[0]=rates[1]=0;ramp.clear();}

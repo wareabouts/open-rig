@@ -1,0 +1,171 @@
+[
+  {
+    "name": "Adafruit SSD1306",
+    "version": "2.5.17",
+    "upstream": "https://github.com/adafruit/Adafruit_SSD1306",
+    "registry_archive": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_SSD1306-2.5.17.zip",
+    "sha256": "9b8a9c29a16576d66bce16ed9f6a731632fecbb477171f38a6bc033fda15dd06",
+    "hash_matches_registry": true,
+    "files_checked": 18,
+    "mismatches": []
+  },
+  {
+    "name": "Adafruit GFX Library",
+    "version": "1.13.0",
+    "upstream": "https://github.com/adafruit/Adafruit-GFX-Library",
+    "registry_archive": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_GFX_Library-1.13.0.zip",
+    "sha256": "202ec716ff222fb08ffc544a5f315cb47b8630c35fbbc9944fc9f8c93d903924",
+    "hash_matches_registry": true,
+    "files_checked": 75,
+    "mismatches": []
+  },
+  {
+    "name": "Adafruit BusIO",
+    "version": "1.17.4",
+    "upstream": "https://github.com/adafruit/Adafruit_BusIO",
+    "registry_archive": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_BusIO-1.17.4.zip",
+    "sha256": "c7bab1b6c6eee64b50964c8e149b795719a01f1d9dfcdcef170b35daa696349b",
+    "hash_matches_registry": true,
+    "files_checked": 24,
+    "mismatches": []
+  },
+  {
+    "name": "esp32 core",
+    "version": "3.3.12",
+    "live_official_index": true,
+    "platform": {
+      "name": "esp32",
+      "architecture": "esp32",
+      "version": "3.3.12",
+      "category": "ESP32",
+      "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12.zip",
+      "archiveFileName": "esp32-core-3.3.12.zip",
+      "checksum": "SHA-256:87401004f279a206781e368b66098a8383b7cf87cce7811a6afd0163503fa78f",
+      "size": "51102895",
+      "help": {
+        "online": ""
+      },
+      "boards": [
+        {
+          "name": "ESP32 Dev Board"
+        },
+        {
+          "name": "ESP32-C3 Dev Board"
+        },
+        {
+          "name": "ESP32-C5 Dev Board"
+        },
+        {
+          "name": "ESP32-C6 Dev Board"
+        },
+        {
+          "name": "ESP32-H2 Dev Board"
+        },
+        {
+          "name": "ESP32-P4 Dev Board"
+        },
+        {
+          "name": "ESP32-S2 Dev Board"
+        },
+        {
+          "name": "ESP32-S3 Dev Board"
+        },
+        {
+          "name": "Arduino Nano ESP32"
+        }
+      ],
+      "toolsDependencies": [
+        {
+          "packager": "esp32",
+          "name": "esp-x32",
+          "version": "2601"
+        },
+        {
+          "packager": "esp32",
+          "name": "xtensa-esp-elf-gdb",
+          "version": "17.1_20260402"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp-rv32",
+          "version": "2601"
+        },
+        {
+          "packager": "esp32",
+          "name": "riscv32-esp-elf-gdb",
+          "version": "17.1_20260402"
+        },
+        {
+          "packager": "esp32",
+          "name": "openocd-esp32",
+          "version": "v0.12.0-esp32-20260424"
+        },
+        {
+          "packager": "esp32",
+          "name": "esptool_py",
+          "version": "5.3.1"
+        },
+        {
+          "packager": "esp32",
+          "name": "mkspiffs",
+          "version": "0.2.3"
+        },
+        {
+          "packager": "esp32",
+          "name": "mklittlefs",
+          "version": "4.0.2-db0513a"
+        },
+        {
+          "packager": "arduino",
+          "name": "dfu-util",
+          "version": "0.11.0-arduino5"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32c3-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32c5-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32c6-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32h2-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32p4-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32p4_es-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32s2-libs",
+          "version": "3.3.12"
+        },
+        {
+          "packager": "esp32",
+          "name": "esp32s3-libs",
+          "version": "3.3.12"
+        }
+      ]
+    }
+  }
+]

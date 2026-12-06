@@ -4,6 +4,19 @@ __pycache__/
 runs/
 vendor/
 tools/
+# Keep downloaded toolchains and private captures out; version the rig diagnostics.
+!/tools/
+/tools/*
+!/tools/audit-cloud-resources.py
+!/tools/check-cloud-rig.py
+!/tools/connection-history.py
+!/tools/monitor-cloud-drive.py
+!/tools/monitor-cloud-idle.py
+!/tools/score-cloud-releases.py
+!/tools/summarize-cloud-resources.py
+!/tools/verify-cloud-renew.py
+!/tools/score-cloud-renew.py
+!/tools/score-head-bench.py
 .video/
 output/Open-Gimbal-Stream.xml
 
@@ -39,3 +52,15 @@ tmp/
 .rig/
 
 .measurements/
+!/tools/witness-held-pan.py
+!/tools/score-held-pan.py
+# First-party release checks and the hosted controller's test fixtures.
+!/tools/cloud-dev.mjs
+!/tools/cloud-dev-auth.mjs
+!/tools/check-cloud-access.py
+!/tools/check-local-bridge.py
+!/tools/check-local-fallback.py
+!/tools/score-local-bridge.py
+!/tools/score-cloud-session.py
+!/tools/score-optical-pan.py
+!/tools/held-head-check.mjs

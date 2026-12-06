@@ -1,0 +1,17 @@
+#usb-panel{width:min(470px,92vw);max-height:88dvh;overflow:auto;border:1px solid #536179;border-radius:16px;background:#141d2c;color:#eff4fe;padding:22px;font-size:14px;line-height:1.5}
+#usb-panel::backdrop{background:#081020aa}
+#usb-panel header,#usb-panel label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#usb-panel h2,#usb-panel h3{margin:0}
+#usb-panel p{margin:12px 0;color:#cbd7ec}
+#usb-panel hr{border:0;border-top:1px solid #45526c;margin:18px 0}
+#usb-panel button{padding:9px 13px;background:#263852;color:white;border:1px solid #65718a}
+#usb-panel button.primary,#usb-panel button#usb-install:enabled{background:#9bd9ff;color:#111c30}
+#usb-panel button:disabled{opacity:.55}
+#usb-panel label{cursor:pointer}
+#usb-panel input{width:19px;height:19px;flex:none}
+#usb-panel #usb-device,#usb-panel #usb-result{color:#a1e1da}
+#usb-panel #usb-result[data-error=true]{color:#ffbaa2}
+#usb-panel progress{margin-top:16px;width:100%;accent-color:#9bd9ff}
+#usb-panel [hidden]{display:none!important}
+
+.bridge-panel{display:block;width:100%;height:210px;border:1px solid #536179;border-radius:8px;margin:8px 0;background:#141d2c}.bridge-panel[hidden]{display:none}

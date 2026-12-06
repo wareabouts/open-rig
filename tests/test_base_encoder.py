@@ -21,6 +21,7 @@ struct Wheel{int raw=0,magnet=32;uint32_t at=100,sequence=1,errors=0;bool ok=tru
 struct State{Wheel wheel[2];bool oledOK=true;uint8_t phase=1;uint32_t phaseAt=200;} ioState;
 struct IO{State value;State snapshot(){return value;}}sensorIo;
 struct {bool armed=true;uint32_t nonce=1,id=2;}drive;
+struct {bool active=false;bool owns(){return active;}}teach;
 int stops=0,notes=0;void stop(const char*){stops++;drive.armed=false;}
 struct {void note(const char*,const char*,uint32_t,uint32_t,uint32_t){notes++;}}recorder;
 '''+fn+r'''
@@ -31,7 +32,8 @@ int main(){
  assert(sensorOK&&stops==0&&notes==2&&counts[0]==14&&!feedback[0].continuous);
  // A blocked worker cannot refresh its timestamps: control detects the stale copy.
  now=699;sample();assert(sensorOK&&stops==0);
- now=700;sample();assert(!sensorOK&&stops==1);
+ now=700;teach.active=true;sample();assert(!sensorOK&&stops==0);
+ teach.active=false;sample();assert(!sensorOK&&stops==1);
  now=750;sensorIo.value.wheel[0]={18,32,750,4,1,true};sensorIo.value.wheel[1]={0,32,750,3,0,true};sample();
  assert(sensorOK&&stops==1&&counts[0]==24); // Feedback recovery does not resume an old hold.
 }

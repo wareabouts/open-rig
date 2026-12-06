@@ -136,7 +136,7 @@ comparisons, subject to visibility, calibration error, and marker ambiguity.
 
 ## Expanded motion lab, 2026-10-26
 
-Read [PROTOCOL.md](PROTOCOL.md) and the [investigation](INVESTIGATION-2026-10-26.md) for current behavior. The All Lock pan plateau is mode-dependent in controlled tests. Use the tracked test's **Pan Follow, then restore** setting to compare sustained pan; the ordinary joystick still uses the current mode.
+Read [PROTOCOL.md](PROTOCOL.md) and the [investigation](docs/history/INVESTIGATION-2026-10-26.md) for current behavior. The All Lock pan plateau is mode-dependent in controlled tests. Use the tracked test's **Pan Follow, then restore** setting to compare sustained pan; the ordinary joystick still uses the current mode.
 
 Tracked tests now select cadence, motion opcode, duration0.5/4/6seconds, work mode, and constant/alternating/smooth-envelope input. Keep the marker valid and camera fixed. Tests stop on missing/ambiguous/stale tracking; Python independently limits live input to±50, expires heartbeat after350ms and caps holds at10seconds. The camera panel uses subpixel marker corners to reduce stationary measurement noise.
 

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import select
 import socket
 import subprocess
 import time
@@ -75,6 +76,74 @@ def provision(bridge, ssid, password):
         bridge._write('WIFI '+ssid.encode().hex()+' '+password.encode().hex()+' '+key)
     return {'ok':True,'detail':'Credentials sent over USB. Wait for wifi_connected in rig status, then disconnect USB and scan. The key stays on this Mac.'}
 
+class LocalSampleClock:
+    """Estimate sampling time using the least observed transport delay in this session."""
+    def __init__(self):
+        self.last = self.epoch = self.offset = None
+
+    def sample(self, tick, arrived):
+        if type(tick) is not int or not 0 <= tick < 2**32:
+            raise OSError('Invalid rig clock. Reconnect Wi-Fi.')
+        if self.last is None:
+            self.epoch = tick
+        else:
+            delta = (tick-self.last) % 2**32
+            if delta >= 2**31:
+                raise OSError('Rig clock restarted. Release controls and reconnect.')
+            self.epoch += delta
+        self.last = tick
+        shift = arrived-self.epoch/1000
+        self.offset = shift if self.offset is None else min(self.offset,shift)
+        return min(arrived,self.offset+self.epoch/1000)
+
+
+class LocalStatusDecoder:
+    """Every values frame carries the entire sample, in the last signed object's order."""
+    def __init__(self):
+        self.keys = ()
+        self.layout = None
+
+    def decode(self, payload):
+        if payload.startswith('['):
+            values = json.loads(payload)
+            if not self.keys or len(values) != len(self.keys):
+                raise OSError('Local status layout changed. Release controls and reconnect Wi-Fi.')
+            return json.dumps(dict(zip(self.keys, values)), separators=(',', ':'))
+        if payload.startswith('{'):
+            full = json.loads(payload)
+            keys = tuple(full) if full.get('lan_values_v1') is True else ()
+            if keys != self.keys:
+                self.keys = keys
+                fingerprint = 14695981039346656037
+                for byte in b''.join(key.encode('ascii')+b'\0' for key in keys):
+                    fingerprint = ((fingerprint ^ byte)*1099511628211) & (2**64-1)
+                self.layout = f'{fingerprint:016x}' if keys else None
+        return payload
+
+
+class LocalDatagrams:
+    def __init__(self, key, session, decoder):
+        self.key, self.session, self.decoder = key, session, decoder
+        self.seq = 0
+
+    def receive(self, packet):
+        if not 1 <= len(packet) <= 1440:
+            return None
+        try:
+            text = packet.decode('ascii')
+            body, signed = text.rsplit('|', 1)
+            seq, layout, values = body.split('|', 2)
+            if layout != self.decoder.layout or not seq.isdecimal() or len(seq)>10 or not values.startswith('['):
+                return None
+            if not self.seq < int(seq) <= 0xffffffff or not hmac.compare_digest(signed, mac(self.key,'u|'+self.session+body)):
+                return None
+            payload = self.decoder.decode(values)
+            self.seq = int(seq)
+            return payload
+        except (ValueError, UnicodeError, OSError):
+            return None
+
+
 class RigSocket:
     def __init__(self,host,rig_id,port=9050):
         keys=paired()
@@ -88,7 +157,10 @@ class RigSocket:
             raise ValueError('Choose a rig on your private local network.')
         self.sock=socket.create_connection((address,port),timeout=2)
         self.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
-        self.pending=b'';self.key=keys[rig_id];self.tx=0;self.rx=0;self.client=secrets.token_hex(16)
+        self.udp=None;self.datagrams=None;self.remote_address=address
+        self.udp_received=self.udp_rejected=0
+        self.feedback_clock=LocalSampleClock();self.last_tick=None;self.last_udp=self.udp_ack_at=0.;self.udp_samples=self.tcp_samples=0
+        self.decoder=LocalStatusDecoder();self.pending=b'';self.key=keys[rig_id];self.tx=0;self.rx=0;self.client=secrets.token_hex(16)
         try:
             self.sock.sendall(('HELLO '+self.client+'\n').encode())
             fields=self.line().decode().split(' ')
@@ -115,15 +187,85 @@ class RigSocket:
         for command in data.decode('ascii').splitlines():
             self.tx+=1;body=str(self.tx)+'|'+command
             self.sock.sendall((body+'|'+mac(self.key,'c|'+self.session+body)+'\n').encode())
+    def udp_port(self):
+        if self.udp is None:
+            sock=None
+            try:
+                sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+                sock.bind((self.sock.getsockname()[0],0))
+                sock.setblocking(False)
+            except OSError:
+                if sock: sock.close()
+                return None
+            self.udp=sock
+            self.datagrams=LocalDatagrams(self.key,self.session,self.decoder)
+        return self.udp.getsockname()[1]
+
+    def accept_sample(self,payload,udp=False):
+        if self.udp is not None or self.last_tick is not None:
+            tick=json.loads(payload).get('uptime_ms')
+            if type(tick) is not int or not 0<=tick<2**32:
+                raise OSError('Missing local sample clock. Reconnect Wi-Fi.')
+            delta=(tick-self.last_tick)%2**32 if self.last_tick is not None else 1
+            if delta>=2**31:return b''
+            now=time.monotonic()
+            sampled=self.feedback_clock.sample(tick,now)
+            if udp and now-sampled<.5:self.last_udp=now
+            if delta==0:return b''
+            self.last_tick=tick
+        if udp:self.udp_samples+=1
+        else:self.tcp_samples+=1
+        return (payload+'\n').encode()
+
+    def ack_due(self,now):
+        if self.last_udp and now-self.last_udp<.6 and now-self.udp_ack_at>=.7:
+            self.udp_ack_at=now
+            return True
+        return False
+
+    def tcp_sample(self):
+        line=self.line().decode('ascii')
+        body,digest=line.rsplit('|',1)
+        seq,payload=body.split('|',1)
+        if not seq.isdecimal() or int(seq)!=self.rx+1 or not hmac.compare_digest(digest,mac(self.key,'s|'+self.session+body)):
+            raise OSError('Invalid or replayed rig feedback.')
+        self.rx=int(seq)
+        return self.accept_sample(self.decoder.decode(payload))
+
     def read(self,_):
         try:
-            line=self.line().decode('ascii');body,digest=line.rsplit('|',1);seq,payload=body.split('|',1)
-            if not seq.isdecimal() or int(seq)!=self.rx+1 or not hmac.compare_digest(digest,mac(self.key,'s|'+self.session+body)):
-                raise OSError('Invalid or replayed rig feedback.')
-            self.rx=int(seq);return (payload+'\n').encode()
+            if self.udp is None:return self.tcp_sample()
+            # Service both channels even when a TCP frame is already buffered.
+            # Drain a bounded UDP burst so an old datagram cannot occupy an
+            # entire UI update while a newer physical reading is already here.
+            ready,_,_=select.select([self.sock,self.udp],[],[],0 if b'\n' in self.pending else .2)
+            if self.sock in ready and b'\n' not in self.pending:
+                chunk=self.sock.recv(2048)
+                if not chunk:raise OSError('Rig connection closed.')
+                self.pending+=chunk
+                if len(self.pending)>8192:raise OSError('Oversized rig frame.')
+            sample=self.tcp_sample() if b'\n' in self.pending else b''
+            if self.udp in ready:
+                newest=None
+                for _ in range(16):
+                    try:data,source=self.udp.recvfrom(1441)
+                    except BlockingIOError:break
+                    except OSError:
+                        # An optional feedback socket error cannot revoke TCP control.
+                        self.udp.close();self.udp=None;self.last_udp=0.;break
+                    if source[0]!=self.remote_address:continue
+                    self.udp_received+=1
+                    payload=self.datagrams.receive(data)
+                    if payload is None:
+                        self.udp_rejected+=1
+                    else:newest=payload
+                if newest is not None:sample=self.accept_sample(newest,True) or sample
+            return sample
         except socket.timeout:
             return b''
         except (ValueError,UnicodeError) as exc:
             raise OSError('Malformed rig feedback.') from exc
+
     def close(self):
+        if self.udp is not None:self.udp.close()
         self.sock.close()

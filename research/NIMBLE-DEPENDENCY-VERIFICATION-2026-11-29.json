@@ -1,0 +1,10 @@
+{
+  "date": "2026-11-29",
+  "name": "NimBLE-Arduino",
+  "version": "2.5.2",
+  "maintainer": "Ryan Powell / h2zero",
+  "registry": "https://downloads.arduino.cc/libraries/library_index.json",
+  "upstream": "https://github.com/h2zero/NimBLE-Arduino/releases/tag/2.5.2",
+  "sha256": "4f4f733034b24ad573fcd3603ade90fd0c874415b1bf19cad1a04233e5db21c8",
+  "scope": "Build from verified cached Arduino registry archive extracted into /tmp/open-rig-verified-libraries; no global install or upgrade."
+}

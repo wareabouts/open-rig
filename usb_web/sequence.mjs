@@ -12,7 +12,7 @@ export function validate(doc){
   if(doc.version===1&&doc.gimbalPoints!==undefined)throw Error('Independent tracks require a version 2 shot.');
   validateRig(doc.rig);
   if(doc.version===2){
-    if(!Array.isArray(doc.gimbalPoints))throw Error('This shot is missing its gimbal track. Import a complete version 2 export.');
+    if(!Array.isArray(doc.gimbalPoints))throw Error('This shot is missing its gimbal track. Use Recover previous save in Settings.');
     validate({...doc,version:1,points:doc.gimbalPoints,gimbalPoints:undefined});
     if(doc.gimbalPoints.some(p=>doc.points.some(b=>b.id===p.id)))throw Error('Base and gimbal key IDs must be distinct.');
   }

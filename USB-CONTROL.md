@@ -21,7 +21,7 @@ The interface shows each connection separately, highlights the failing connectio
 - `firmware/gimbal_usb_bridge/gimbal_usb_bridge.ino`: firmware currently flashed to ESP32-D0WD-V3. Arduino ESP32 3.3.12, board esp32:esp32:esp32.
 - `usb_bridge_server.py`: local USB ownership, session-token checks, state, and activity journal.
 - `usb_web/`: standalone control interface. Existing `web/` and the Mac BLE motion lab remain intact.
-- `test_usb_bridge_server.py`: input and lifecycle regression tests.
+- `tests/test_usb_bridge_server.py`: input and lifecycle regression tests.
 
 The firmware keeps discovery in a separate task so it cannot block the motion deadline. It uses nonblocking BLE writes for motion and stops. It sends up to five stop requests at the end of a pulse, on explicit Stop, on stale status, or on heartbeat loss. A page heartbeat expires at the bridge after 1 second; ESP32 heartbeat expiry is 800 ms. Joystick updates arrive every 100 ms and expire independently on the ESP32 after 400 ms. General page heartbeats cannot keep a stale joystick hold alive. Gesture IDs and increasing sequence numbers reject released, expired, and out-of-order updates. The legacy pulse API retains its 500 ms deadline. No motion begins automatically on boot, connect, or reconnect. Movement requests during motion or stopping are rejected rather than queued.
 
@@ -57,6 +57,6 @@ The shared pan/tilt slider now spans raw 1–480, retaining default 20. Frontend
 
 Protocol v3 adds ESP32-side vector speed ramps. Both sliders span 0–3 seconds in 0.1-second increments; defaults are acceleration 0.6 seconds and deceleration 0.8 seconds. Times describe rest to the selected speed limit and back; partial-stick moves take proportionally less time. Zero disables that ramp. Settings are captured for each hold. Opposite-direction commands brake to zero before accelerating in the new direction. Normal pointer/key release eases out; Stop, Space, BOOT, focus loss, pointer cancellation, stale status, and heartbeat/update timeouts bypass the ramp. Physical motor stopping can still lag commands.
 
-Validation: 18 bridge tests passed, plus native C++ ramp checks covering timing, reversal, diagonal speed bounds, zero-duration settings, and reset. Run the latter with `c++ -std=c++17 test_velocity_ramp.cpp -o /tmp/test_velocity_ramp && /tmp/test_velocity_ramp`. Firmware compiled successfully.
+Validation: 18 bridge tests passed, plus native C++ ramp checks covering timing, reversal, diagonal speed bounds, zero-duration settings, and reset. Run the latter with `c++ -std=c++17 tests/test_velocity_ramp.cpp -o /tmp/test_velocity_ramp && /tmp/test_velocity_ramp`. Firmware compiled successfully.
 
 Protocol v3 was flashed successfully, the local bridge restarted, and USB plus fresh gimbal status verified in the in-app browser. Both ramp sliders were adjusted and restored to defaults. A 1.2-second centered hold/release returned to READY with Bluetooth still connected. No nonzero motion was commanded for this check; physical smoothness remains for Alex to assess. Preview: `usb-smoothing-preview.png`.

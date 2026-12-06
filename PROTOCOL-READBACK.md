@@ -1,6 +1,6 @@
 # X3 SE readback protocol investigation
 
-Investigated 2026-10-26 against Hohem Joy Android 2.00.01 build 886, SHA-256 `246988cb0c973bbf57ff834c818a3200382147945c3c80e56082cac81a8e3ef5`. This investigation used the vendor APK already downloaded for [APK-RESEARCH.md](APK-RESEARCH.md), without executing it or sending hardware commands.
+Investigated 2026-10-26 against Hohem Joy Android 2.00.01 build 886, SHA-256 `246988cb0c973bbf57ff834c818a3200382147945c3c80e56082cac81a8e3ef5`. This investigation used the vendor APK already downloaded for [APK-RESEARCH.md](docs/history/APK-RESEARCH.md), without executing it or sending hardware commands.
 
 The most useful finding is a traced, model-applicable telemetry query, **0x84**. Its reply can contain gyro and encoder angles, battery, charging, sleep, overload, remote state, and work mode. Live queries later in this investigation confirmed responses; see the validation section below. Discovery of an SDK parser is not proof that every firmware sends every field.
 

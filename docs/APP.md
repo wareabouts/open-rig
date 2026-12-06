@@ -1,5 +1,7 @@
 # 🎛 Rig control app
 
+For the current hosted controller, start with **Help** or **Settings → Replay welcome tour**. The [current setup guide](../hosting/README.md) and [local connection results](NETWORK.md) cover the shipped rig. The dated development notes below describe earlier builds.
+
 **November 28 base bench update:** Remote Control now has a Simulated / Live base switch on
 the existing controls, with wheel-direction checks in Settings and base-only firmware. See
 [BASE-LIVE.md](BASE-LIVE.md) for the current pin map, physical-arm gate and test
@@ -97,7 +99,7 @@ Full OPFS session folders and a unified hardware replay/export workflow remain f
 ## ✅ Checks
 
 - node --test tests/*.test.mjs
-- .venv/bin/python -m unittest -q test_usb_bridge_server tests/test_feedback_store.py
+- .venv/bin/python -m unittest -q tests.test_usb_bridge_server tests/test_feedback_store.py
 - node --check usb_web/studio.js
 - node --check usb_web/feedback.js
 
@@ -202,7 +204,7 @@ The user confirmed that Set Home relocates the reusable path to begin at the cur
 
 Regression tests in tests/home.test.mjs execute the actual Home and Undo handlers and verify heading reset, path placement, exact rotated samples for unequal time handles, target transforms, repeated follow-mode resets and recovery. 27 Node tests and 20 Python tests pass. In-app checks use simulated manual turning/driving before Home; no hardware movement was involved.
 
-See [Blackmagic Camera research](../BLACKMAGIC-CAMERA-RESEARCH.md) for supported REST control and custom streaming, the proposed local WebRTC monitor, and the supplied Mac launch-crash analysis. Pixel video reception is now tested; camera API control remains future work. See the Pixel camera monitor section below.
+See [Blackmagic Camera research](history/BLACKMAGIC-CAMERA-RESEARCH.md) for supported REST control and custom streaming, the proposed local WebRTC monitor, and the supplied Mac launch-crash analysis. Pixel video reception is now tested; camera API control remains future work. See the Pixel camera monitor section below.
 
 ## Aim spheres and ghost poses
 
@@ -326,3 +328,490 @@ Validation for this batch: 60 Node model/renderer tests and 35 Python bridge, fe
 `camera-track-editor.js` adds a third collapsible Camera timeline with shared playhead, key selection and numeric editing, deletion and Undo. It is a prototype: no draggable Bézier handles yet. Camera keys participate in shot save/export, total duration and automatic whole-shot timing adjustments. Editing one camera key leaves base/gimbal timing untouched. Camera readouts preview planned values; they do not change the stream, physical camera or preview frustum. Scrubbing never records or writes settings.
 
 [BLACKMAGIC-CAMERA-AUTOMATION.md](BLACKMAGIC-CAMERA-AUTOMATION.md) records official REST API evidence and the next device checks. The pure camera write-readiness gate requires verified capabilities, fresh connection and timeline ownership, but no live API adapter is installed. Shitty Cameraman's fixed-size patch tracker cannot measure subject scale; automatic zoom needs a scale-aware tracker and a verified zoom adapter first.
+
+## Printable checkerboards, November 16
+
+The separate Motion lab service on port 8765 now links `/cube-tags` to `/checkerboard`.
+This print tool does not connect to hardware. `checkerboard_tags.py` validates plate
+size, square counts, white border, polarity and thickness; cells stay square and
+extra space becomes border. Defaults are 210 × 150 × 2 mm, 10 × 7 squares at 20 mm
+pitch, matching the existing Motion lab calibration. Custom layouts export their
+measurements in `board.json` but do not reconfigure the calibration solver.
+
+Geometry export contains registered black/white STLs and a two-part 3MF. P1S print
+export additionally invokes installed Bambu Studio, reuses the tested manual swap
+postprocessor, and checks the actual first-layer extrusion raster with OpenCV.
+Only one black-to-white change inside layer one is accepted. It packages the
+patched sliced 3MF, raw G-code, audit and raster; no printer upload occurs. The
+profile is P1S 0.4 mm, ordinary PLA, textured PEI, 220°C / 60°C and 0.2 mm layers.
+The previous coupon project template is bundled under `assets/printing/`.
+
+Checks: `.venv/bin/python -m unittest -q test_checkerboard_tags test_cube_tags` and
+`node --check web/checkerboard.js`. Mesh tests cover nonoverlapping, watertight
+materials and checkerboard detection. Default 10-layer and custom 3-layer slices
+passed manual-pause and raster checks. In-app checks covered navigation, invalid
+width recovery, custom settings persistence and the P1S kit download. Physical
+printing of the new checkerboard is still pending.
+
+## November 29 Wi-Fi connection feedback
+
+The connection popover follows actual bridge state after connect/disconnect: verified transport and rig ID, waiting, stale feedback, or actionable connection error. It no longer leaves the request receipt displayed indefinitely. `tests/connections.test.mjs` covers these states; the browser verified disconnected and verified Wi-Fi receipts. Base firmware battery-network-v10 separately allows 2.5 seconds for a pending Wi-Fi telemetry frame, while motor deadlines remain unchanged. See docs/BATTERY-MONITOR.md for physical test evidence and remaining power-source validation.
+
+## Combined manual control, November 29
+
+Prepared `combined-rc-v11` combines the current base firmware with the existing
+0x67 BLE gimbal joystick protocol. `GimbalRemote.h` owns BLE only and does not
+initialize motor/encoder/button pins. Gimbal status, motion, errors and encoder
+readings have separate telemetry fields. `JSTOP` stops only the gimbal; global
+STOP, the physical stop, and controller connection loss stop both. Planning
+playback remains simulated. Physical combined Wi-Fi/BLE validation is pending.
+
+`rc-input.mjs` handles radial deadzones, neutral-after-interruption and wheel
+mixing. Full steering while translating defaults to 50% turn strength; neutral
+forward input still permits turning in place. Motor ramps remain firmware-side.
+`live-gimbal.js` owns an independent expiring joystick gesture for manual pan/tilt.
+Remote Control offers Keyboard/buttons, Game controller, and Controller test
+without motion. Standard gamepad axes 0/1 drive the base, 2/3 pan/tilt, B/circle
+stops. No new third-party dependency. Native Gamepad API layout follows
+https://www.w3.org/TR/gamepad/ . Unsupported mapping blocks movement explicitly.
+
+Actual attached USB controller identifies as PowerA Xbox Series X EnWired
+Controller Seafoam Fade, VID 0x20d6 PID 0x200d. macOS USB sees it, but Apple's
+GameController framework returned no controllers and the in-app browser exposed
+none after user input. Physical gamepad input verification remains blocked by
+host/device recognition; do not describe the virtual GamePad-1 HID entry as a
+verified physical controller. PowerA lists Xbox/Windows support:
+https://www.powera.com/p/xbox/xbox-series-xs/controllers/wired/enhanced-wired-controller-for-xbox-seafoam-fade-1518828-02/
+
+Firmware build uses the sketch's `partitions.csv`: one 0x280000-byte application,
+existing NVS at 0x9000 and LittleFS at 0x290000 unchanged. No OTA slot. Compile
+with esp32:esp32:esp32:PartitionScheme=huge_app and the verified NimBLE 2.5.2 library; the local CSV overrides the table.
+Do not use the generic huge_app partition table when uploading this build.
+For the v42 USB test firmware, use the [TLS build and verification instructions](CLOUD-CONNECTION-AUDIT.md#v42-forced-reconnect-on-the-usb-powered-rig) so the reduced transmit buffer is linked. The partition layout is unchanged.
+Saved calibration, directions, pairing and logs must be verified after upload.
+Regression checks include tests/rc-input.test.mjs, tests/live-gimbal.test.mjs,
+tests/test_combined_gimbal.py and existing base/bridge tests. UI preview checked
+without a hardware connection; no movement commands were issued.
+
+### Upload and initial hardware verification
+
+Installed combined-rc-v11 over USB, flash hashes verified. On boot 56, calibration
+factor 21.03354, wheel directions LOW/LOW and confirmed flags survived; LittleFS
+logging healthy, OLED errors 0, encoder errors [0,0], Wi-Fi joined existing network.
+154 USB reports captured in runs/combined-rc-v11-usb-2026-11-29.json. No motion
+requested. BLE scan ran and returned Gimbal not found; powered/discoverable gimbal
+handoff requested. Free heap after scanning was 29,780 bytes, so connected BLE
+memory/latency remains an explicit validation item. 82 Node and 44 Python/native
+checks pass. Native tests compile actual joystick guards and verify the custom
+partition boundaries. Hardware direction/feel and concurrent base/gimbal motion
+are still unverified for this build.
+
+### Combined radio memory and request scheduling follow-up
+
+The initial Bluedroid combined build exhausted byte-addressable heap during BLE
+scan/connection. USB traces captured failed C++ allocations in BLE scan/client
+code, and incomplete String-built reports. This was reproduced by
+`PYTHONPATH=. .venv/bin/python research/check_combined_connection.py --output runs/check.json`.
+The first networking-only fix did not resolve the connection memory pressure.
+
+Build combined-rc-v18 uses checksum-verified NimBLE-Arduino 2.5.2, pinned by a
+compile-time version assertion. Run `python3 research/prepare_verified_nimble.py`
+to extract the already-reviewed cached archive, then compile with
+`--library /tmp/open-rig-verified-libraries/NimBLE_Arduino-2.5.2`.
+See research/DEPENDENCY-AUDIT-2026-11-29.md and the NimBLE verification JSON.
+No global dependency upgrade was performed. The archive includes its bundled
+NimBLE/NPL/tinycrypt sources; provenance verification is not a full security audit.
+
+Status JSON now uses the existing bounded serial buffer instead of allocating
+large String chains. Wi-Fi signs directly into its pending output buffer using
+one preallocated HMAC context, checks all signing results and retains signature
+and sequence validation. JSON escaping and bounds failures are tested.
+Telemetry distinguishes usable 8-bit internal heap from total internal heap.
+Bluetooth scans retain no unrelated device records, stop at the target and use
+an 80 ms interval / 40 ms window. The 4 KB connection worker reports measured
+stack headroom. OLED address formatting no longer allocates a temporary String.
+
+Status and angle requests previously could share a BLE write burst, producing
+fresh angle feedback but intermittent general status. GimbalQuerySchedule
+spaces regular writes by at least 20 ms and prioritizes status over angle
+polling; motion remains on its 60 ms cadence and emergency Stop can bypass the
+normal spacing. Actual scheduler tests exercise simultaneous motion/query
+cadences and clock wraparound. Physical base/gimbal driving remains a separate
+operator test, not established by connection-only evidence.
+
+Spacing alone did not eliminate intermittent 0x57 general-status replies:
+the v17 soak received 859 signed reports over 90 seconds, with angle feedback
+never older than 501 ms, but general status sometimes older than eight seconds.
+Version 18 treats either checksum-validated 0x57 status or 0x84 angle feedback
+as evidence of a responsive gimbal. General-status delay remains separately
+visible through gimbal_status_delayed and both feedback-age fields. Invalid
+checksums and partial packets cannot refresh readiness. Motion command leases,
+heartbeat expiry and Stop behavior are unchanged.
+
+The browser gimbal release handler now ignores lost-pointer-capture after an
+already-handled release, preserving the requested deceleration. Controller
+discovery instructions are hidden when Keyboard / buttons is selected.
+Regression verification: 83 Node tests and 48 Python/native tests passed.
+
+Final v18 USB upload verified flash hashes. Connection-only evidence is saved in
+`runs/combined-v18-connected-2026-11-29.json`: 850 authenticated reports over
+90 seconds, one boot (76), 710 connected reports all with fresh feedback,
+angle age at most 535 ms after connection settled. The first scan missed the
+gimbal; a retry found it. No motion was requested. OLED and encoder errors were
+zero, local logging healthy, direction confirmation and battery factor 21.03354
+preserved. Usable byte heap ended at 74,624 bytes (minimum 62,168 connected),
+connection-worker stack headroom 2,352 bytes.
+
+There was one 1.24-second host receive gap. Adjacent device report timestamps
+still advanced by 105 ms, maximum firmware loop remained 10.018 ms, and no
+network disconnect occurred: evidence points to delayed delivery rather than a
+firmware stall. Maximum pending network send age reached 1,014 ms. This idle
+soak does not establish command latency under motion; retain monitoring for the
+next operator-controlled test rather than claiming latency is fully resolved.
+
+### Controller connection follow-up
+
+See [CONTROLLER-INPUT.md](CONTROLLER-INPUT.md) for the Chrome detection evidence,
+opt-in direct WebUSB path for the exact attached PowerA model, and keyboard
+selector focus fix. Direct USB begins in no-motion preview and feeds the same
+neutral/Stop/focus gates as native Gamepad API input. No driver or library install.
+85 Node tests and 20 bridge tests passed; physical USB verification is separate.
+
+## Field feedback and on-rig menu, November 29
+
+Feedback #1–14 is tracked by the original IDs in the local note store. The existing
+Posed Path relative-step workflow and Shitty Cameraman simulation resolve #1's UI
+structure. Autonomous subject-following hardware remains a later milestone.
+
+Device controls now share the header: OpenRig, Gimbal, Controller and Stream.
+OpenRig includes an outlined battery icon and fresh percentage; unknown/stale
+voltage never becomes 0%. USB-only operation shows a concise missing-battery
+notice with a detailed hover explanation. A failed connection is a disconnected
+rig with a warning and recovery details, rather than the label “ESP32 error.”
+The controller's PowerA connection action lives in its popover and disappears
+when input is available. Gimbal and stream settings have their own popovers.
+Close actions use the existing Font Awesome close icon. Warning/critical feedback
+uses yellow/red; ordinary preview badges, channel curves and future onion skins
+use neutral/cool colors.
+
+Remote controls retain the same source, steering, base and gimbal layout in both
+modes. Base speed retains separate values and units for simulated and physical
+motion. Hardware ramp preferences are visible in either mode; simulation does
+not model motor acceleration. Simulated controller input never starts a physical
+hold. Switching workspaces exits live mode. Live input animates an explicitly
+illustrative command preview, including relative speed and steering changes.
+Its distance scale is not calibrated wheel odometry, and planned playback still
+cannot move hardware. Gimbal speed is visible without expanding a details panel.
+
+A bounded, collapsible Activity feed keeps recent warnings and errors, with
+expandable explanations and actions to reconnect the rig, inspect encoders,
+recover a draft or connect the gimbal. Encoder recovery advice distinguishes
+clearing an obstruction and retrying after recovery from powering off and checking
+a repeatedly failing leg connector. The backend's journals remain supplementary
+persistent diagnostics. Browser activity history itself lasts for the page session.
+
+Firmware `combined-rc-v19` implements [OLED menu task #1](https://github.com/wareabouts/open-rig/issues/1).
+The home screen emphasizes battery percentage. Idle gestures: tap next, hold
+700 ms select/change, double click within 320 ms back. Battery, connections,
+diagnostics and About are read-only pages. Brightness, button LED and auto-home
+15/30/60 seconds are saved to their own NVS namespace. A moving press remains an
+immediate Stop; that gesture is consumed through release. Opening the menu stops
+holds and blocks new base/gimbal movement until exit. The display remains on the
+existing I²C worker, with motion-time drawing suppressed as before.
+
+Native tests cover debounce, gestures, no trailing click after hold/Stop, menu
+navigation, settings cycles, timeout and uint32 clock wrap. App tests cover fresh
+battery states, actionable errors, simulated controller isolation and stale live
+preview termination. No new package or driver was installed.
+
+Validation for this batch: 92 Node tests and 42 Python/native tests passed;
+`git diff --check` passed. In-app checks covered USB/no-battery state, the four
+device menus, shared RC layout, existing cameraman preview and 674×852 plus
+desktop layouts, with no browser console errors. Screenshot:
+`output/field-feedback-ui.jpg`. Firmware upload hashes verified. Final USB capture
+`runs/menu-v19-final-usb-2026-11-29.json` reports boot 82, advancing OLED frames,
+zero OLED/encoder errors, local logging healthy, saved battery factor 21.03354
+and confirmed wheel directions retained. No motion commands were issued.
+Physical button feel/readability and preference persistence after power cycling
+still need the operator check; native gesture tests do not establish those.
+
+### OLED direct browsing follow-up (2026-11-29)
+
+Alex confirmed the v19 home screen and physical button gestures worked. Firmware
+`combined-rc-v20` removes the submenu selection step: a tap opens the Battery
+page with its contents already visible, and subsequent taps cycle all seven
+pages. Hold changes brightness, LED mode or auto-home duration only; read-only
+pages remain visible. Double click returns directly home. Stop consumption and
+motion blocking while browsing are unchanged.
+
+Headers now include a 16×16 monochrome icon and page count. Wi-Fi and gear masks
+adapt the existing bundled Font Awesome artwork; the remaining symbols are local
+pixel drawings. Attribution and regeneration instructions are in
+`assets/oled/README.md`. No dependencies were added or upgraded. Nineteen targeted
+Python/native firmware tests passed, including direct browsing and one change per
+hold without a trailing tap. The final ESP32 build passed.
+
+V20 upload hashes verified. USB capture `runs/menu-v20-usb-2026-11-29.json`
+confirmed build v20, boot 84, 73 advancing OLED frames, zero OLED/encoder errors,
+healthy local logging and retained battery factor 21.03354 plus wheel calibration.
+No motion commands were issued. Physical inspection of the new icon size and
+browsing flow remains the operator check.
+
+### Battery badges and OLED connection indicators (2026-11-29)
+
+Firmware `combined-rc-v21` centers the remaining percentage inside the battery
+silhouette on both home and the Battery menu page. The web OpenRig chip uses the
+same presentation, including 0%; unavailable readings use an outlined battery
+with a dash. The OLED header shows Wi-Fi, gimbal and controller-site icons, with
+a slash for unavailable connections. Wi-Fi follows association, gimbal requires
+READY plus fresh feedback, and the controller-site icon requires a heartbeat
+within 800 ms. A network association alone does not indicate a controller site.
+As before, OLED drawing pauses during motion; icons update again when idle.
+
+The existing local icon generator adds gimbal and browser glyphs. No dependencies
+were installed. Visual checks exercised web badges at 100%, 75%, 9%, 0% and no
+reading; `output/battery-badges.jpg` records those explicitly labeled fixtures.
+
+V21 validation: 3 device UI tests and 19 targeted Python/native firmware tests
+passed; build and upload hashes verified. Post-upload USB capture
+`runs/menu-v21-usb-2026-11-29.json` confirmed advancing OLED frames, zero
+OLED/encoder errors, healthy local logging and retained calibrations. No motion
+commands were sent. Physical icon readability still needs operator confirmation.
+
+### On-rig base teaching prototype (2026-11-29)
+
+`combined-rc-v22` puts Teach move first and Gimbal second. Gimbal hold connects,
+retries, cancels a connection attempt or disconnects; it does not move the gimbal.
+“Auto home” is renamed “Menu timeout”: it only exits idle menu browsing.
+Battery fills now scale with percentage; overlapping text switches between dark
+and light at the fill boundary, on the web chip and OLED battery badge.
+
+Base-only teaching is a separate physical executor, not planner playback. Hold on
+Teach move sets the start with motors disabled. Push along the actual route; tap
+while stationary to mark each stop. Hold to finish. Eight stops including the
+start finish recording automatically. Tap cycles 10/20/30/60/120 seconds; hold
+chooses the duration. The display shows the requested duration and the longer
+actual duration if needed by this prototype's speed limit. Hold again to request
+return; it begins only after button release and a 500 ms delay. It retraces the
+recorded wheel-space path backward, waits at the start, and a tap plays forward.
+Pressing the button during either movement stops immediately. Double-click exits
+when stationary. Following Stop or a fault, hold starts a fresh recording.
+
+Since v32, Teach keeps up to eight explicit poses in RAM. Hold for the start,
+tap for each keyframe, then hold to finish. The finish adds an endpoint if it
+has moved. Unmarked travel does not shape the route. Only the timing grid is
+subdivided. Monotone cubic wheel interpolation preserves the marks and
+smoothing adjusts the acceleration budget. Fastest is the initial whole-path
+time. Allow two minutes and 65536 counts of route travel.
+In v33, a connected head with fresh feedback at Set start adds a head track.
+Each explicit mark needs a fresh angle reply. Teach can save changes in aim
+while the wheels stand still. A session begun without the head uses wheels only.
+Return and Play use the same keyframe clock for wheels and head. The direction
+mapping follows the [October measurement](../research/HORIZONTAL-WIDE-RANGES-2026-10-28.md).
+Head feedback comes from the pan joint, attitude pitch and tilt joint. Velocity
+commands on the three joystick axes are capped at 50 raw units. Larger aim changes extend the minimum duration. Pan and the tilt joint take the shortest wrapped arc between marks. Add an intermediate mark to specify a longer turn. A stale head pauses both axes of the base and the
+head, with a stop after three seconds missing. Blocked motors, excessive tracking
+error, or a failed write end playback. Posed Path remains simulated. Wheel travel alone cannot
+guarantee floor position or clearance, especially between turns. Mark corners.
+
+Return uses a smooth distance profile; forward playback eases between marked
+segments. Feedback targets the unwrapped wheel encoder coordinates. Signed
+counts/pulse (-1.28 left, +1.28 right) follow the 3200-pulse setup and journal
+`runs/20261129T064348Z-battery-watch.jsonl` (clean signed interval medians -1.25,
++1.24). These values are controller scaling, not a claim of loaded positioning
+accuracy. Target profile peak is at most 600 counts/s, corrections at most 1200
+steps/s. Stall, >512-count tracking error, >150 ms encoder age, missing battery
+reading, end/start displacement, settle timeout or a button press stop execution.
+The independent timer retains the 400 ms deadline and physical button check.
+Manual RC's existing brief-gap recovery policy is unchanged.
+
+OLED transfers now poll encoders between each changed 16-byte chunk so the
+progress display cannot monopolize their I2C worker during playback. Normal RC
+still suppresses display updates while moving. Base/gimbal remote motion is
+rejected while teaching owns the rig, including while waiting. State, progress,
+stop count and instructions are reported to the computer. A persistent web banner
+shows ownership and Cancel; global Stop also cancels. Computer Stop exits teaching
+and releases ownership; the physical Stop retains a cancelled page for local retry. Page heartbeat expiry and
+Wi-Fi peer loss do not stop a locally owned move; explicit Stop always does.
+A bridge disconnect requests Stop, and loss of board feedback still requests
+Stop. State transitions, marked positions and recent movement diagnostics use
+the existing onboard log. Cancellation is not automatic resume.
+
+V22 validation: 93 Node tests and 46 Python/native checks passed across the UI,
+bridge ownership, physical Stop/timer behavior, OLED chunk retries/interleaving,
+and the teach controller. The simulated plant uses 50 ms encoder reports and
+opposite-signed wheel sensors with unequal responses; return, replay, stale/missing
+feedback, no power, stall, moved start, recording limits, cancellation and timer
+wrap are covered. Teach entry additionally requires confirmed directions and a
+working pulse timer. `output/teach-playback-ui.jpg` is a no-hardware visual fixture,
+not evidence of physical playback. No new dependency was installed. The loaded
+floor test remains necessary; no autonomous movement was initiated during upload.
+
+Final v22 USB upload verified: boot 92, advancing OLED frames, zero OLED/encoder
+errors and serial report drops, healthy local logging, teach state idle and
+battery factor 21.03354 retained. Capture:
+`runs/teach-v22-final-usb-2026-11-29.json`.
+
+### Continuous on-rig teaching revision (v23, 2026-11-29)
+
+The downloaded `runs/teach-fault-onboard-2026-11-29.jsonl` contains two return
+failures with `Tracking behind; stopped` in boot 93, and a successful return in
+boot 94 followed by `Start moved; teach again` on play. The prior log does not
+contain the exact tracking-error sample or start displacement, so it cannot
+establish the physical cause of those errors. Brief I2C/magnet-read errors also
+occurred, but are not the recorded terminal reasons for those three attempts.
+
+V23 retains a taught route through short encoder interruptions. Feedback older
+than 250 ms pauses motor commands and the route clock; fresh feedback resumes
+with a 500 ms clock ramp. Three seconds continuously waiting ends the move.
+Recording also tolerates short gaps, but rejects a recovered jump over 1024
+counts because manual pushing through a missed half-turn is ambiguous. The
+manual RC 500 ms policy remains separate. Physical Stop and the independent
+400 ms main-loop motor deadline remain immediate.
+
+A tracking error above 512 counts must persist for three seconds to fault.
+Gross error above 2048 counts still stops immediately. Stall detection uses a
+three-second window. Small start displacement up to 128 counts is blended out
+through playback rather than discarding the route; larger displacement leaves
+the rig stationary at the Ready page with an instruction to move back and retry.
+Encoder wait/recovery totals, current tracking error and start error appear in
+status. Teach state logs now include error and encoder ages. This improves
+postmortems without synchronous flash writes during movement.
+
+The recorded route is resampled at uniform wheel-distance intervals, then
+optionally filtered with two (Light, default) or six (Soft) passes. Off skips
+filtering. Endpoints remain fixed; interior marked points guide the continuous
+route rather than forcing stops. Monotone cubic wheel interpolation avoids
+overshoot and joins wheel velocity continuously. Local curvature determines
+speed limits, with forward/backward acceleration passes. The nominal limits are
+1800 encoder counts/s and 2400 counts/s², with correction outputs limited to
+2400 steps/s and 2400 steps/s². These are conservative controller limits, not a
+measured loaded maximum speed. A real direction reversal may still require a
+wheel to pass through zero speed.
+
+Duration choices are Fastest, 3, 5, 10, 20, 30, 60 and 120 seconds for the WHOLE
+path. The chosen value stretches the calculated profile; too-short requests are
+lengthened to its minimum. The OLED shows effective total seconds, rounded up.
+Encoder pauses and final position settling can extend wall-clock completion.
+Return uses the same continuous route in reverse, with at least three seconds.
+
+The menu is now Teach move, Gimbal, Path smoothing, Connections, Diagnostics,
+and About. Battery stays on Home. Brightness is fixed, the button LED remains
+enabled, and idle browsing has a fixed 30-second timeout. No timeout applies
+while teaching owns the rig. Smoothing applies to the next taught route. Human
+state titles replace strings such as `return_prompt` on the OLED and web banner.
+
+V23 validation: 48 Python/native checks and 93 Node tests passed. The native
+plant tests cover short gaps, a three-second persistent gap, continued motion
+through a marked midpoint, all three smoothing levels, fastest/10s/30s whole-path
+timing, small start displacement and endpoint arrival. A no-hardware IAB fixture
+verified the friendly return title and Cancel banner. Firmware compiled, uploaded
+and flash hashes verified. USB boot 101 produced 67 valid status frames, zero
+encoder/OLED errors, advancing OLED frames, healthy local logging, retained
+21.03354 battery calibration and confirmed LOW/LOW directions. Evidence:
+`runs/teach-v23-usb-health-2026-11-29.json`. No motor commands were sent. Physical
+return/playback under load remains the next validation step.
+
+### Taught playback v24
+
+Boot 103 completed the return and stopped 24.125 seconds into forward playback.
+The terminal error was 2049 wheel counts with fresh readings (32 and 31 ms),
+zero playback encoder waits and both wheel counts changing. The journal records
+the v23 threshold crossing but does not identify what caused the discrepancy.
+
+V24 slows the whole route clock progressively when either wheel falls behind.
+Measured error alone no longer ends a move. Position correction is capped at
+550 counts/s. Wheel demand slews at 1600 steps/s², and a 100 ms filter rounds
+acceleration changes. The duration selection remains the whole-path target;
+catch-up can extend the run. A wheel with a sustained command and no measurable
+progress for 3 seconds still stops playback. After the nominal end, an 8-second
+window without improvement ends an unsuccessful settle. Physical Stop, missing
+feedback and the step timer retain their independent checks.
+
+TaughtRoute owns geometry and timing; PlaybackWheel owns rate shaping and
+stall detection. Recent onboard samples include tracking error and percent of
+planned pace. Each terminal event includes the peak error even if earlier notes
+filled their queue. A loaded trial is needed to evaluate tripod sway.
+
+### Controller preferences
+
+OpenRig uses the original controller layout. Older layout URLs open the same
+interface. The browser keeps independent base speeds in metres per second
+and steps per second, plus gimbal speed, ramps, steering, input source and
+preview preferences. Live mode and button holds reset when the page reloads.
+The hosted app is the primary controller. See [deployment and device access](../hosting/README.md).
+Settings shows Firebase field notes for this browser and offers optional
+migration of older browser notes. Draft shots remain local.
+
+The v32 home screen links to https://openrig-cd7c9.web.app when no controller
+is connected. About → App QR always has the larger code. The Wi-Fi menu
+shows join progress, four saved networks, address and station MAC. Hold
+Retry to scan and restart even during a join. Tap to browse saved networks.
+Hold Use to select another network. The current one is marked Active.
+Gimbal offers two tilt cycles or a native recenter. Hold and release to start.
+The physical button requests Stop. Native recenter cancellation is unverified.
+
+## December 4, 2026 · On-rig menu in v26
+
+The two-column menu replaces the earlier sequence of full-screen pages.
+Press to open it. Press again to advance the blinking dot down the left
+column (Teach, Gimbal, Smoothing), then the right (Diagnostics, About).
+Hold for 700 ms to open the highlighted page. Opening a page does not
+start recording, change settings or connect the gimbal. Follow the prompt
+on the page for those actions. Double-press to go back one level. In a
+taught move, a press still stops motion immediately. A double press while
+idle in Teach exits the session. Normal browsing returns home after 30
+seconds without input.
+
+The header shows Wi-Fi, gimbal feedback (crosshair) and a recent controller
+heartbeat (gamepad). A slash means the corresponding link is absent. The
+gamepad symbol does not indicate whether a physical gamepad is plugged in.
+About includes the IP address once connected.
+
+The idle cursor advances on debounced release. Only Teach defers a single
+tap for 320 ms to distinguish playback from cancellation. The I²C task
+checks navigation changes every 10 ms between frames, with a 50 ms target
+for other menu updates. The bus stays at 50 kHz. Encoder polling continues
+during browsing, with fewer redundant reads between OLED chunks. Teach still
+polls between every changed chunk.
+
+USB upload verified all four written images. A USB-only navigation check
+showed all five selections and entry into Gimbal. The menu processed about
+18 frames per second, compared with four on the home screen. Unchanged
+chunks are skipped, so this measures renderer cadence, not panel scan rate.
+Both wheel encoders and the OLED reported zero errors. Battery calibration
+was retained. This test did not exercise powered motion.
+
+## December 4, 2026 · On-rig diagnostics and progress in v27
+
+The dot, bar and two-dot footer shows the actions available on each page.
+Press to advance, hold to select, double-press to go back. In motion,
+a single press still stops the move. The route bar follows the playback
+clock including slowdowns and encoder waits. It empties during return
+and fills during playback. Settling at the endpoint is labeled separately.
+
+Diagnostics has Left wheel, Right wheel, Display and Power. Diagnostic
+readouts stay open until dismissed. Spin a wheel gently with the motors
+idle. Raw counts wrap at 4096. Change is signed and unwrapped. Hold to
+reset the local reference without altering odometry. Error counts are
+cumulative since boot. A read interruption invalidates the change until
+the next zero. Check the connector or magnet if the reading is unavailable.
+Display shows bus speed, the longest measured redraw since boot, errors
+and recorder health. Power shows battery and ADC voltage and calibration
+status. Live readouts do not write continuous samples to flash.
+
+Gimbal uses individual countdowns for discovery (10 s), link (15 s)
+and service/reply verification (10 s). The bar restarts for each stage.
+The worker can remain in cleanup after a deadline while a blocking Bluetooth
+operation returns. Late connection or verification results are rejected.
+
+The panel is mounted upside down. Starting at the highest address draws
+the visible top first. Only changed 16-byte chunks are sent, at 200 kHz,
+with explicit addressing. Encoder reads remain at 50 kHz. The first OLED
+transfer error invalidates the cached frame and latches 50 kHz until restart.
+The right encoder bus returns to 50 kHz before polling and after every draw.
+
+The transport regression measured 322.56 ms of wire time for a full frame
+at 50 kHz and 80.64 ms at 200 kHz. On USB the slowest draw during the
+first 556 status reports was 119 ms, including rendering and encoder
+polling. Zero display or encoder errors. No powered route was run.

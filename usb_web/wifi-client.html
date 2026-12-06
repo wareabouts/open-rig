@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8"><title>OpenRig Wi-Fi</title>
+<style>body{font:15px/1.5 system-ui;color:#e5eefb;background:#141d2c;margin:10px}button,select{background:#ace5ff;border:0;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}select{width:100%;margin-bottom:12px}</style>
+
+<p>Allow openrig-cd7c9.web.app to read status and control this rig’s wheels and gimbal for this controller session.</p>
+<label>Nearby paired rigs<select id="rigs"></select></label>
+<button id="allow" disabled>Allow control</button>
+<button id="scan">Search again</button>
+<button id="close">Cancel</button>
+<p id="status" role="status"></p>
+<script type="module" src="/wifi-client.mjs"></script>

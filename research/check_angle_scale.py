@@ -3,7 +3,7 @@ import sys,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import cv2,numpy as np
-from analyze_positioning import timestamp,mean_rotation
+from research.analyze_positioning import timestamp,mean_rotation
 cv2.setNumThreads(1)
 saved=json.load(open('runs/vision/calibration-samples.json'))
 points=[np.float32(c).reshape(-1,2) for c in saved['corners']]

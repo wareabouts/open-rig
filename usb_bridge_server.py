@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from base_remote import BaseRemote
 from measurements import MeasurementService
+from rig_network import LocalSampleClock
 from rig_network import RigSocket, discover, provision
 from feedback_store import read_notes, save_note
 from video_receiver import VideoReceiver, local_addresses
@@ -33,6 +34,9 @@ def usb_ports():
 class Bridge:
     def __init__(self):
         self.lock = threading.RLock()
+        self.discovery_lock = threading.Lock()
+        self.discovered_ports = []
+        self.next_discovery = 0.0
         self.base_remote = BaseRemote(self)
         self.measurements = MeasurementService(ROOT / ".measurements" / "library.json")
         self.transport = "usb"
@@ -63,11 +67,18 @@ class Bridge:
             f.write(json.dumps({"time": datetime.now(timezone.utc).isoformat(), **data}) + "\n")
 
     def snapshot(self):
+        # Device discovery can block in the OS. Snapshot motor and heartbeat
+        # state after discovery, keeping the control lock available throughout.
+        with self.discovery_lock:
+            if time.monotonic() >= self.next_discovery:
+                self.discovered_ports = usb_ports()
+                self.next_discovery = time.monotonic() + 1
+            ports = list(self.discovered_ports)
         with self.lock:
             age = time.monotonic() - self.updated if self.updated else None
             return {"transport": self.transport, "usb": self.usb, "port": self.port_path, "error": self.error,
                     "board": self.board.copy(), "board_age": age,
-                    "events": list(self.events), "ports": usb_ports(), "journal": str(self.journal)}
+                    "events": list(self.events), "ports": ports, "journal": str(self.journal)}
 
     def _write(self, command):
         if self.port is None:
@@ -90,7 +101,9 @@ class Bridge:
         self.usb = "error"
         self.board = {}
         self.error = ("Wi-Fi connection lost. Check that the rig and laptop are on the same network, then reconnect from the ESP32 chip." if self.transport == "wifi" else "USB connection lost. Reconnect the ESP32 cable, then connect from the ESP32 chip.") + " If the gimbal keeps moving, power it off."
-        self.event("USB connection lost: " + detail)
+        if self.transport == "wifi":
+            self.error = f"Local Wi-Fi stopped reporting ({detail}). Release the controls, check the Wi-Fi icon on the rig, then choose OpenRig → Connect Wi-Fi."
+        self.event(f"{self.transport.upper()} connection lost: {detail}")
 
     def connect(self, path):
         with self.lock:
@@ -141,6 +154,9 @@ class Bridge:
             self._write("HELLO")
 
     def _read(self, port):
+        sample_clock = LocalSampleClock()
+        previous_arrival = None
+        values_requested = False
         started = time.monotonic()
         pending = b""
         try:
@@ -179,14 +195,33 @@ class Bridge:
                     with self.lock:
                         if self.port is not port:
                             return
+                        if self.transport == 'wifi' and not values_requested and message.get('lan_values_v1') is True:
+                            self._write('LAN_VALUES 1')
+                            values_requested = True
+                            if message.get('lan_udp_v1') is True:
+                                dest = port.udp_port()
+                                if dest:self._write(f'LAN_UDP {dest}')
+                        if self.transport == 'wifi' and values_requested and port.ack_due(time.monotonic()):
+                            self._write('LAN_UDP_ACK')
                         previous = self.board
                         if self.usb != "connected":
                             self.event("ESP32 connected over " + self.transport + ".")
                         self.usb = "connected"
                         self.error = ""
                         self.board = message
-                        self.updated = time.monotonic()
-                        self.record({"state": message})
+                        arrived = time.monotonic()
+                        self.updated = sample_clock.sample(message["uptime_ms"], arrived) if self.transport == "wifi" and "uptime_ms" in message else arrived
+                        row = {"state": message}
+                        if self.transport == "wifi" and previous_arrival is not None:
+                            gap = round((arrived-previous_arrival)*1000)
+                            queue_age = round((arrived-self.updated)*1000)
+                            if max(gap,queue_age) >= 500:
+                                row["local_timing"] = {"arrival_gap_ms": gap, "sample_delay_ms": queue_age,
+                                    "page_heartbeat_age_ms": round((arrived-self.browser_seen)*1000) if self.browser_seen else None}
+                        if self.transport == "wifi" and values_requested:
+                            row["local_frames"] = [port.tcp_samples, port.udp_samples, port.udp_received, port.udp_rejected]
+                        previous_arrival = arrived
+                        self.record(row)
                         if previous.get("gimbal") != message["gimbal"]:
                             self.event("Gimbal: " + message["gimbal"] + ".")
                         if message.get("moving") and not previous.get("moving"):
@@ -216,7 +251,7 @@ class Bridge:
             self.hold = None
             self.release_until = time.monotonic()+.4
             if self.port:
-                self._write(f'JEND {wire_id}' if smooth else 'STOP')
+                self._write(f'JEND {wire_id}' if smooth else ('JSTOP' if self.board.get('firmware')=='base-remote-v1' else 'STOP'))
 
     def joystick(self, data):
         with self.lock:
@@ -224,20 +259,26 @@ class Bridge:
             if not isinstance(gesture, str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,64}', gesture):
                 raise ValueError('Invalid joystick gesture. Release and try again.')
             kind = data.get('kind')
+            if kind == 'stop':
+                self.end_hold()
+                if self.port:self._write('JSTOP' if self.board.get('firmware')=='base-remote-v1' else 'STOP')
+                return
             if kind == 'end':
                 self.end_hold(gesture, smooth=data.get('smooth') is True)
                 return
             now = time.monotonic()
             if self.usb != 'connected' or self.board.get('protocol') != 3:
                 raise ValueError('Connect the ESP32 with joystick firmware first.')
-            if (self.board.get('gimbal') != 'connected' or not self.board.get('status_fresh')
+            if (self.board.get('gimbal') != 'connected' or not self.board.get('gimbal_status_fresh', self.board.get('status_fresh'))
                     or now-self.updated > 1.5 or now-self.browser_seen > 1):
                 self.end_hold()
                 raise ValueError('Joystick paused: connection or status is stale. Release and reconnect if needed.')
             if gesture in self.closed_holds:
                 raise ValueError('This hold has ended. Release and press the joystick again.')
+            if kind == 'start' and self.board.get('teach_active'):
+                raise ValueError('On-rig teaching owns motion. Use Stop to cancel first.')
             if kind == 'start':
-                if now < self.release_until or self.hold or self.board.get('moving') or self.board.get('stopping'):
+                if now < self.release_until or self.hold or self.board.get('gimbal_moving', self.board.get('moving')) or self.board.get('gimbal_stopping', self.board.get('stopping')):
                     raise ValueError('Wait for motion to stop, then press the joystick again.')
                 accel, decel, limit = data.get('acceleration_ms',600), data.get('deceleration_ms',800), data.get('max_speed',20)
                 if any(type(v) is not int or not 0 <= v <= 3000 for v in (accel,decel)) or type(limit) is not int or not 1 <= limit <= MAX_JOYSTICK_SPEED:
@@ -274,11 +315,13 @@ class Bridge:
                         "stop": "STOP", "pan_left": "PAN_LEFT", "pan_right": "PAN_RIGHT"}
             if action not in commands:
                 raise ValueError("Unknown action. Reload the page.")
+            if action.startswith("pan_") and self.board.get("teach_active"):
+                raise ValueError("On-rig teaching owns motion. Use Stop to cancel first.")
             if action.startswith("pan_"):
                 now = time.monotonic()
-                if (self.board.get("gimbal") != "connected" or not self.board.get("status_fresh")
+                if (self.board.get("gimbal") != "connected" or not self.board.get("gimbal_status_fresh", self.board.get("status_fresh"))
                         or now - self.updated > 1.5 or now - self.browser_seen > 1
-                        or self.board.get("moving") or self.board.get("stopping") or now - self.last_move < 1):
+                        or self.board.get("gimbal_moving", self.board.get("moving")) or self.board.get("gimbal_stopping", self.board.get("stopping")) or now - self.last_move < 1):
                     raise ValueError("Pan is unavailable. Wait for fresh status and the current move to finish, then try again.")
                 self.last_move = now
                 self._write("HEARTBEAT")
@@ -308,9 +351,10 @@ class Bridge:
                         self._write("HEARTBEAT")
                         lease_active = True
                     elif lease_active:
-                        self._write("STOP")
+                        if not self.board.get("teach_active"):
+                            self._write("STOP")
                         lease_active = False
-                        self.event("Page heartbeat expired; stop requested.")
+                        self.event("Page heartbeat expired; on-rig teaching retained." if self.board.get("teach_active") else "Page heartbeat expired; stop requested.")
                     if time.monotonic() - self.updated > 3:
                         self._write("STOP")
                         self._lost("ESP32 state updates stopped.")
@@ -342,6 +386,8 @@ class Bridge:
 
 
 def make_handler(bridge, token, port_number, video=None):
+    from hosted_rig import SiteRig
+    site = SiteRig(bridge)
     expected = f"127.0.0.1:{port_number}"
 
     class Handler(BaseHTTPRequestHandler):
@@ -397,10 +443,14 @@ def make_handler(bridge, token, port_number, video=None):
                 return self.respond(200, {"token": token})
             if path == "/api/feedback":
                 return self.respond(200, read_notes())
+            if path in ("/receiver.html", "/wifi-client.html"):
+                return self.respond(200, (ROOT / "usb_web" / path[1:]).read_bytes(),
+                                    "text/html; charset=utf-8", {"Content-Security-Policy":
+                                    "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors https://openrig-cd7c9.web.app; base-uri 'none'"})
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                       "/style.css": ("style.css", "text/css; charset=utf-8")}
-            for name in ("studio.js", "icons.js", "feedback.js", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js", "teaching.js", "camera-track.mjs", "camera-track-editor.js", "base-live.js"):
+            for name in ("studio.js", "icons.js", "feedback.js", "field-notes.mjs", "receiver.mjs", "wifi-client.mjs", "sequence.mjs", "curves.mjs", "route-view.js", "graph-editor.js", "motion.mjs", "rig-controls.js", "ui-tools.js", "camera-monitor.js", "workspace-store.mjs", "telemetry.mjs", "tracking.mjs", "cameraman.js", "connections.js", "teaching.js", "camera-track.mjs", "camera-track-editor.js", "base-live.js", "rc-input.mjs", "powera-usb.mjs", "device-ui.js", "live-gimbal.js", "held-pan-check.mjs", "gimbal-preview.mjs", "preferences.mjs"):
                 assets["/" + name] = (name, "text/javascript; charset=utf-8")
             for name in ("studio.css", "tokens.css"):
                 assets["/" + name] = (name, "text/css; charset=utf-8")
@@ -411,7 +461,10 @@ def make_handler(bridge, token, port_number, video=None):
             if path not in assets:
                 return self.respond(404, {"error": "Not found"})
             file, kind = assets[path]
-            self.respond(200, (ROOT / "usb_web" / file).read_bytes(), kind)
+            source = ROOT / "usb_web" / file
+            if not source.is_file():
+                return self.respond(404, {"error": "This asset is unavailable in this checkout."})
+            self.respond(200, source.read_bytes(), kind)
 
         def do_POST(self):
             if (not self.allowed() or self.headers.get("Origin") not in (None, "http://" + expected)
@@ -424,6 +477,10 @@ def make_handler(bridge, token, port_number, video=None):
                 payload = json.loads(self.rfile.read(count))
                 if not isinstance(payload, dict):
                     raise ValueError("Invalid request.")
+                if self.path == "/api/site-pair":
+                    return self.respond(200, site.pair(payload))
+                if self.path == "/api/site-rig":
+                    return self.respond(200, site.request(payload))
                 if self.path.startswith("/api/video/"):
                     if video is None:
                         raise ValueError("Restart the bridge to enable the video receiver.")

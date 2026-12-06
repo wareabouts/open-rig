@@ -16,7 +16,7 @@ Success requires post-stop mean encoder error ≤0.5° and final sample spread �
 
 ## Live validation
 
-All physical actions used the in-app browser and local camera tracking. Main journal: `runs/20261026T213955.623389Z-status.jsonl`. Saved camera images are referenced by its vision records. `analyze_positioning.py` produces `runs/positioning-analysis.json` using averaged rotations over 0.6-second endpoint windows.
+All physical actions used the in-app browser and local camera tracking. Main journal: `runs/20261026T213955.623389Z-status.jsonl`. Saved camera images are referenced by its vision records. `research/analyze_positioning.py` produces `runs/positioning-analysis.json` using averaged rotations over 0.6-second endpoint windows.
 
 The first four completed Pan Follow trials covered smooth ±3° at raw40, linear −5° at raw50 across the ±180° boundary, and smooth +2.1° at raw30 across the boundary. Encoder errors were +0.075°, −0.05°, +0.05°, and 0.00°. Alex then reported touching/rotating the laptop during these tests. Their camera measurements are **confounded and excluded from physical accuracy conclusions**.
 

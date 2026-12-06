@@ -10,7 +10,7 @@ Current motion testing remains paused. See `TEST-PLAN.md` and `runs/batch-paused
 
 Updated 2026-10-26 after live testing. The original planning note is preserved below as historical context and is no longer the project status.
 
-Start with [PROTOCOL.md](PROTOCOL.md), [INVESTIGATION-2026-10-26.md](INVESTIGATION-2026-10-26.md), [PROTOCOL-MOTION.md](PROTOCOL-MOTION.md), and [PROTOCOL-READBACK.md](PROTOCOL-READBACK.md). The Python BLE controller and camera-tracking lab run at http://127.0.0.1:8765 using `.venv/bin/python controller_server.py`.
+Start with [PROTOCOL.md](PROTOCOL.md), [INVESTIGATION-2026-10-26.md](docs/history/INVESTIGATION-2026-10-26.md), [PROTOCOL-MOTION.md](PROTOCOL-MOTION.md), and [PROTOCOL-READBACK.md](PROTOCOL-READBACK.md). The Python BLE controller and camera-tracking lab run at http://127.0.0.1:8765 using `.venv/bin/python controller_server.py`.
 
 Key findings:
 

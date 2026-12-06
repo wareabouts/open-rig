@@ -49,7 +49,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   const fog=ctx.createRadialGradient(0,0,0,0,0,radius);
   if(fog){fog.addColorStop(0,'#000');fog.addColorStop(.55,'#000');fog.addColorStop(.8,'rgba(0,0,0,.55)');fog.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=fog;ctx.fillRect(-radius*3,-radius*3,radius*6,radius*6);}
   ctx.restore();
-  line([[0,0,0],[unit,0,0]],'#d67d7d',2);label([unit,0,0],'X');line([[0,0,0],[0,unit,0]],'#8fb995',2);label([0,unit,0],'Y · forward');
+  line([[0,0,0],[unit,0,0]],'#7bb9ee',2);label([unit,0,0],'X');line([[0,0,0],[0,unit,0]],'#8fb995',2);label([0,unit,0],'Y · forward');
   if(cachedPath.length)line(cachedPath,colors.path,2);for(const segment of badPath)line(segment,'#e5b16b',2);
   if(cachedAim.length)line(cachedAim,'#d296ed',1.5);
   hits=[];doc.points.forEach(p=>{const [x,y]=project([p.x,p.y,.03]);hits.push({x,y,id:p.id});ctx.beginPath();ctx.arc(x,y,p.id===selected?6:4,0,Math.PI*2);ctx.fillStyle=p.id===selected?'#fff':colors.path;ctx.fill();label([p.x,p.y,.05],p.name);});
@@ -112,7 +112,7 @@ export function mountRoute(canvas,{select,canEdit=()=>true,commit=()=>{},preview
   sphere(pose,alpha);ctx.restore();ghostColor=previousTint;}
   if(onion&&doc.points.length>1){
    for(const ghost of distanceSamples(distancePath,time,onionSpacing,onionBefore,onionAfter)){
-    const p=sample(doc,ghost.time).pose,fade=1/ghost.step;const tint=ghost.sign<0?'#70aaff':'#ff8585';rig(p,(ghost.sign<0?.16:.26)*fade,tint);
+    const p=sample(doc,ghost.time).pose,fade=1/ghost.step;const tint=ghost.sign<0?'#70aaff':'#c8a4ed';rig(p,(ghost.sign<0?.16:.26)*fade,tint);
     ctx.save();ctx.globalAlpha=.55*fade;label([p.x,p.y,.9],(ghost.sign<0?'−':'+')+Number((ghost.step*onionSpacing/unit).toFixed(2))+' '+doc.units,tint);ctx.restore();
    }
   }

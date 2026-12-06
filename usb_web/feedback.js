@@ -1,3 +1,4 @@
+import {fieldNotes,mountNoteList} from './field-notes.mjs';
 import {toast} from './ui-tools.js';
 // Element anchors map data-component roots to the modules listed in docs/APP.md.
 export function describe(element){
@@ -6,8 +7,9 @@ export function describe(element){
  return {id:e.id,tag:e.tagName,component:e.closest('[data-component]')?.dataset.component||'Studio',text:(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,80),data:{...e.dataset},rect:{x:r.x,y:r.y,w:r.width,h:r.height}};
 }
 export function mountFeedback({api,receipt,icon}){
+ mountNoteList();
  const root=document.createElement('div');root.dataset.feedbackLayer='';root.id='feedback-layer';document.body.append(root);
- let mode=null,targets=[],elements=[],region=null,down=null,noteId=null,via='bug-mode',recognition=null;
+ let mode=null,targets=[],elements=[],region=null,down=null,noteId=null,via='field-note',recognition=null;
  const styles=document.createElement('style');styles.textContent=`
  #feedback-layer{position:fixed;inset:0;pointer-events:none;z-index:50}#feedback-layer.find,#feedback-layer.pick{box-shadow:inset 0 0 0 3px var(--bad);background:#0005}
  #feedback-pill{pointer-events:auto;position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;font-size:13px;white-space:nowrap}
@@ -21,14 +23,14 @@ export function mountFeedback({api,receipt,icon}){
  function pill(){
   root.replaceChildren();root.className=mode;
   const p=document.createElement('div');p.id='feedback-pill';p.innerHTML=mode==='find'?'Find it, then <button id="fb-ready">✓</button>':'Pick an element <button id="fb-whole">Whole screen</button>';
-  p.insertAdjacentHTML('beforeend','<button id="fb-cancel" aria-label="Cancel feedback">'+icon('close')+'</button>');root.append(p);
+  p.insertAdjacentHTML('beforeend','<button id="fb-cancel" aria-label="Cancel field note">'+icon('close')+'</button>');root.append(p);
   p.onpointerdown=e=>e.stopPropagation();p.querySelector('#fb-cancel').onclick=cancel;
   if(mode==='find')p.querySelector('#fb-ready').onclick=()=>{mode='pick';pill();};else p.querySelector('#fb-whole').onclick=()=>compose();
  }
  function compose(){
   mode='compose';root.className='';noteId=crypto.randomUUID();
   root.replaceChildren();const c=document.createElement('div');c.id='feedback-composer';
-  c.innerHTML='<div class="drag-handle"><strong>Feedback note</strong><button id="fb-close" aria-label="Cancel note">'+icon('close')+'</button></div><div class="targets"></div><textarea id="fb-text" maxlength="2000" placeholder="What should change here?"></textarea><div class="tools"><button id="fb-save" class="primary" disabled>Save note</button><button id="fb-copy">Copy text</button><button id="fb-mic" hidden>'+icon('mic')+' Dictate</button></div><p id="fb-state" class="muted">Save stores this note locally with element and device details.</p>';
+  c.innerHTML='<div class="drag-handle"><strong>Field note</strong><button id="fb-close" aria-label="Cancel note">'+icon('close')+'</button></div><div class="targets"></div><textarea id="fb-text" maxlength="2000" placeholder="What should change here?"></textarea><div class="tools"><button id="fb-save" class="primary" disabled>Save note</button><button id="fb-copy">Copy text</button><button id="fb-mic" hidden>'+icon('mic')+' Dictate</button></div><p role="status" id="fb-state" class="muted">Save sends this note and selected control locations to Firebase.</p>';
   root.append(c);function chips(){const list=c.querySelector('.targets');list.replaceChildren();targets.forEach((t,i)=>{const row=document.createElement('div'),label=document.createElement('span');label.textContent=(i+1)+'. '+t.component+' · '+t.text;row.append(label);const up=document.createElement('button');up.textContent='↑';up.title='Select parent element';up.onclick=()=>{if(elements[i]?.parentElement){elements[i]=elements[i].parentElement;targets[i]=describe(elements[i]);chips();marks();}};const remove=document.createElement('button');remove.textContent='×';remove.title='Remove target';remove.onclick=()=>{targets.splice(i,1);elements.splice(i,1);chips();marks();};row.append(up,remove);list.append(row);});}
   chips();marks();const text=c.querySelector('textarea'),save=c.querySelector('#fb-save');
   try{text.value=localStorage.getItem('open-gimbal-feedback-draft')||'';}catch{}
@@ -38,10 +40,21 @@ export function mountFeedback({api,receipt,icon}){
   save.onclick=async()=>{
    if(!text.value.trim()||save.disabled)return;save.disabled=true;
    const value=text.value.trim(),coarse=matchMedia('(pointer:coarse)').matches;
-   const note={id:noteId,text:value,targets:targets.map((t,i)=>elements[i]?.isConnected?describe(elements[i]):t),region,status:'open',route:location.pathname,viewport:{w:innerWidth,h:innerHeight},device:coarse?(innerWidth<700?'mobile':'tablet'):'desktop',via,agent:navigator.userAgent};
-   cancel();receipt('Saving feedback note…');
-   try{await api('/api/feedback',note);try{localStorage.removeItem('open-gimbal-feedback-draft');}catch{}receipt('Note saved · '+note.targets.length+' elements attached');toast('Feedback saved · thank you.');}
-   catch{receipt("Couldn't save note: bridge unavailable. Your text is kept; open Note → Whole screen to retry or copy.",true);}
+   const note={id:noteId,text:value,targets:targets.map((t,i)=>elements[i]?.isConnected?describe(elements[i]):t),region,status:'open',route:location.pathname+(document.documentElement.dataset.uiDesign?'?design='+document.documentElement.dataset.uiDesign:''),viewport:{w:innerWidth,h:innerHeight},device:coarse?(innerWidth<700?'mobile':'tablet'):'desktop',via,workspace:document.body.dataset.workspace};
+   recognition?.stop();c.inert=true;
+   c.querySelector('#fb-state').textContent='Saving to Firebase…';
+   try{
+    await fieldNotes(note);
+    if(c.isConnected){
+     try{localStorage.removeItem('open-gimbal-feedback-draft')}catch{}
+     cancel();
+    }
+    receipt('Field note saved in Firebase');toast('Field note saved');
+   }catch(e){
+    c.inert=false;save.disabled=false;save.textContent='Retry save';
+    c.querySelector('#fb-state').textContent=e.message;
+    receipt(e.message,true);
+   }
   };
   c.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();save.click();}};
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -51,13 +64,13 @@ export function mountFeedback({api,receipt,icon}){
   handle.onpointermove=e=>{if(!drag)return;c.style.right='auto';c.style.left=Math.max(8,Math.min(innerWidth-c.offsetWidth-8,e.clientX-drag.x))+'px';c.style.top=Math.max(8,Math.min(innerHeight-c.offsetHeight-8,e.clientY-drag.y))+'px';};
   handle.onpointerup=()=>drag=null;text.focus();
  }
- document.getElementById('feedback').onclick=()=>{cancel();mode='find';via='bug-mode';pill();};
+ document.getElementById('feedback').onclick=()=>{cancel();mode='find';via='field-note';pill();};
  let swallowUntil=0;
  document.addEventListener('pointerdown',e=>{
   if(inside(e))return;
   // The graph owns Alt-drag for proportional retiming; explicit Note picking still works.
   if(!mode&&e.altKey&&e.button===0&&e.target.closest('#curve-plot'))return;
-  if(mode==='pick'||e.altKey){e.preventDefault();e.stopImmediatePropagation();down={x:e.clientX,y:e.clientY,target:e.target};via=e.altKey?'alt-click':'bug-mode';}
+  if(mode==='pick'||e.altKey){e.preventDefault();e.stopImmediatePropagation();down={x:e.clientX,y:e.clientY,target:e.target};via=e.altKey?'alt-click':'field-note';}
   else if(mode==='compose'&&e.shiftKey){e.preventDefault();e.stopImmediatePropagation();targets.push(describe(e.target));elements.push(e.target);compose();}
  },true);
  document.addEventListener('pointermove',e=>{if(!down)return;e.preventDefault();const box=document.getElementById('fb-region')||document.createElement('div');box.id='fb-region';box.className='feedback-mark';Object.assign(box.style,{left:Math.min(down.x,e.clientX)+'px',top:Math.min(down.y,e.clientY)+'px',width:Math.abs(e.clientX-down.x)+'px',height:Math.abs(e.clientY-down.y)+'px'});root.append(box);},true);

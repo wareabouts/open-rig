@@ -3,7 +3,7 @@ import json,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import cv2,numpy as np
-from analyze_positioning import timestamp,mean_rotation
+from research.analyze_positioning import timestamp,mean_rotation
 cv2.setNumThreads(1)
 rows=[json.loads(l) for l in open(sys.argv[1])]
 c=json.load(open('runs/vision/calibration.json'));k=np.array(c['matrix']);d=np.array(c['distortion']);obj=np.array([[-25,-25,0],[25,-25,0],[25,25,0],[-25,25,0]],float)

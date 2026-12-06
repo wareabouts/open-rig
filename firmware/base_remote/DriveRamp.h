@@ -11,7 +11,7 @@ public:
  static bool valid(int start,int release,int speed){return start>=0&&start<=2000&&release>=0&&release<=2000&&speed>=25&&speed<=10000;}
  void configure(int start,int release,int speed,bool old=false){startMs=start;releaseMs=release;reference=speed;legacy=old;releasing=false;}
  int releaseDuration()const{return releaseMs;}
- void referenceRate(int speed){if(speed>0)reference=speed;}
+ void referenceRate(int speed){if(speed>reference)reference=speed;}
  void clear(){velocity[0]=velocity[1]=0;releasing=false;}
  void release(uint32_t now){releaseAt=now;for(int i=0;i<2;i++)releaseFrom[i]=velocity[i];releasing=releaseMs>0&&(velocity[0]!=0||velocity[1]!=0);if(!releasing)clear();}
  void tick(uint32_t now,uint32_t elapsed,bool holding,int left,int right){

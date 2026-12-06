@@ -12,11 +12,13 @@ class OledTests(unittest.TestCase):
 #include <cstdio>
 #include <algorithm>
 struct Bus {
+ unsigned hz=50000,wireUs=0;
+ bool setClock(unsigned speed){hz=speed;return true;}
  int count=0,errors=0,failAt=-1,transactions=0,dataBytes=0;bool data=false;
  void beginTransmission(uint8_t){count=0;data=false;}
  size_t write(uint8_t v){if(!count)data=v==0x40;count++;return 1;}
  size_t write(const uint8_t*,size_t n){count+=n;return n;}
- uint8_t endTransmission(){transactions++;if((count+1)*9*1000>50000*5||transactions==failAt){errors++;return 4;}if(data)dataBytes+=count-1;return 0;}
+ uint8_t endTransmission(){transactions++;wireUs+=(count+1)*9000000/hz;if((count+1)*9*1000>hz*5||transactions==failAt){errors++;return 4;}if(data)dataBytes+=count-1;return 0;}
 } buses[2];
 struct OLED {
  uint8_t buffer[1024]={};
@@ -33,8 +35,10 @@ constexpr int SSD1306_WHITE=1;void stop(const char*){}
   if header.exists():code+=f'\n#include "{header}"\nOledFrameWriter displayWriter;\n'
   code+=screen+'\nint main(){screen();assert(buses[1].errors==0);assert(buses[1].dataBytes==1024);'
   if header.exists():code+='''
+  fprintf(stderr,"Full-screen bus time %u us\\n",buses[1].wireUs);assert(buses[1].wireUs<100000);
   screen();assert(buses[1].dataBytes==1024); // Unchanged frame sends no pixels.
-  oled.buffer[0]=42;buses[1].failAt=buses[1].transactions+2;screen();assert(!oledHealthy);
+  memset(oled.buffer,255,1024);int polls=0;assert(displayWriter.send(buses[1],displayAddress,oled.buffer,[&](){polls++;return true;}));assert(polls==64); // Encoders get a turn after every changed chunk.
+  oled.buffer[0]=42;buses[1].failAt=buses[1].transactions+2;screen();assert(!oledHealthy&&displayWriter.hz()==50000&&buses[1].hz==50000);
   buses[1].failAt=-1;int before=buses[1].dataBytes;screen();assert(oledHealthy);assert(buses[1].dataBytes-before==1024);
   '''
   code+='}'

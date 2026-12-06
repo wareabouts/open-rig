@@ -8,7 +8,7 @@ The most important discovery is mode dependence: **All Lock produces the approxi
 
 Our app can read six orientation fields, battery voltage and bars, charging, operating flags, firmware versions, and several settings. We have validated bounded velocity commands and a smooth host-generated velocity envelope. Relative position packets produce movement, but tiny position requests have asymmetric settling and are not yet accurate enough to expose as calibrated positioning.
 
-Evidence and numerical results: [investigation report](INVESTIGATION-2026-10-26.md). Detailed static analysis: [motion](PROTOCOL-MOTION.md) and [readback](PROTOCOL-READBACK.md).
+Evidence and numerical results: [investigation report](docs/history/INVESTIGATION-2026-10-26.md). Detailed static analysis: [motion](PROTOCOL-MOTION.md) and [readback](PROTOCOL-READBACK.md).
 
 ## Transport and framing
 
